@@ -29,7 +29,7 @@ jobs:
             rm -f /tmp/out /tmp/err
             args=(-sS -o /tmp/out -w '%{http_code}' --max-time 30 -X "$method" "$url$path" -H "apikey: $key" -H "Authorization: Bearer $key")
             [ -n "$body" ] && args+=(-H 'Content-Type: application/json' -d "$body")
-            code=$(curl "${args[@]}" 2>/tmp/err); rc=$?
+            rc=0; code=$(curl --retry 2 "${args[@]}" 2>/tmp/err) || rc=$?
             # 2xx/400/403 = query reached Postgres (400 can be the function's own error, 403 RLS).
             # 404 = table/function missing, so no query ran. 401 = key wrong. 5xx/000 = down or paused.
             case "$code" in 2??|400|403) echo "OK   $app $code" ;;
