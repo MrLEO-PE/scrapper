@@ -26,13 +26,14 @@ jobs:
           fail=0
           while IFS='|' read -r app url key method path body; do
             [ -z "$app" ] && continue
-            args=(-s -o /tmp/out -w '%{http_code}' --max-time 30 -X "$method" "$url$path" -H "apikey: $key" -H "Authorization: Bearer $key")
+            rm -f /tmp/out /tmp/err
+            args=(-sS -o /tmp/out -w '%{http_code}' --max-time 30 -X "$method" "$url$path" -H "apikey: $key" -H "Authorization: Bearer $key")
             [ -n "$body" ] && args+=(-H 'Content-Type: application/json' -d "$body")
-            code=$(curl "${args[@]}" || echo 000)
+            code=$(curl "${args[@]}" 2>/tmp/err); rc=$?
             # 2xx/400/403 = query reached Postgres (400 can be the function's own error, 403 RLS).
             # 404 = table/function missing, so no query ran. 401 = key wrong. 5xx/000 = down or paused.
             case "$code" in 2??|400|403) echo "OK   $app $code" ;;
-              *) echo "FAIL $app $code $(head -c 200 /tmp/out)"; fail=1 ;; esac
+              *) echo "FAIL $app http=$code curl=$rc $(head -c 200 /tmp/err /tmp/out 2>/dev/null)"; fail=1 ;; esac
           done <<'LIST'
           Track|https://kvhguscgljstqsobnykm.supabase.co|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aGd1c2NnbGpzdHFzb2JueWttIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzODEzMjUsImV4cCI6MjA5Nzk1NzMyNX0.wgiLV0QbKhCRWJZWvhuETGr11TLzMiWxJ06a8mt8wms|GET|/rest/v1/globalSettings?select=*&limit=1|
           handball|https://fwsmogkgfuguucgwppgw.supabase.co|sb_publishable_9dxt6syUjitOYU8XZuXtZA_qiSo5lFQ|POST|/rest/v1/rpc/hb_class_names|{"p_code":"keepalive"}
