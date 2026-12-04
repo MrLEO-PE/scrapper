@@ -1,0 +1,46 @@
+name: Supabase keep-alive
+
+# Free Supabase projects pause after ~7 days with too little database activity.
+# This runs a real query on each app's project every 3 days so none of them
+# pause (school holidays included). Lives here because this repo commits daily,
+# and GitHub turns off schedules in repos with no activity for 60 days.
+# Keys below are the public anon/publishable keys already in each app's HTML.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/supabase-keepalive.yml]
+  schedule:
+    - cron: "23 2 */3 * *"
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query each project
+        shell: bash
+        run: |
+          fail=0
+          while IFS='|' read -r app url key method path body; do
+            [ -z "$app" ] && continue
+            args=(-s -o /tmp/out -w '%{http_code}' --max-time 30 -X "$method" "$url$path" -H "apikey: $key" -H "Authorization: Bearer $key")
+            [ -n "$body" ] && args+=(-H 'Content-Type: application/json' -d "$body")
+            code=$(curl "${args[@]}" || echo 000)
+            # 2xx/400/403 = query reached Postgres (400 can be the function's own error, 403 RLS).
+            # 404 = table/function missing, so no query ran. 401 = key wrong. 5xx/000 = down or paused.
+            case "$code" in 2??|400|403) echo "OK   $app $code" ;;
+              *) echo "FAIL $app $code $(head -c 200 /tmp/out)"; fail=1 ;; esac
+          done <<'LIST'
+          Track|https://kvhguscgljstqsobnykm.supabase.co|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aGd1c2NnbGpzdHFzb2JueWttIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzODEzMjUsImV4cCI6MjA5Nzk1NzMyNX0.wgiLV0QbKhCRWJZWvhuETGr11TLzMiWxJ06a8mt8wms|GET|/rest/v1/globalSettings?select=*&limit=1|
+          handball|https://fwsmogkgfuguucgwppgw.supabase.co|sb_publishable_9dxt6syUjitOYU8XZuXtZA_qiSo5lFQ|POST|/rest/v1/rpc/hb_class_names|{"p_code":"keepalive"}
+          dance|https://xndlniwdklvihjimnagy.supabase.co|sb_publishable_vHYgpb3AqBBBZAMxkwyVxQ_dmXJFQmx|GET|/rest/v1/dance_groups?select=id&limit=1|
+          Assesment|https://rvhajegokljwastmylyy.supabase.co|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2aGFqZWdva2xqd2FzdG15bHl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0OTYwODksImV4cCI6MjEwNDA3MjA4OX0.yY7YmpeSlg9eKYSXaYTB74LTbEg1UsD4dR3KDCESKzY|GET|/rest/v1/aa_teachers?select=*&limit=1|
+          IGCSE|https://kdtiofzujbeiwxkvyncu.supabase.co|sb_publishable_MwPkTklgH8tA2lNiHVdQMA_cl1RIyxN|GET|/rest/v1/quiz_scores?select=*&limit=1|
+          GYM-TRAINING|https://jhbvlvnggvbrgjhgcdaw.supabase.co|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpoYnZsdm5nZ3ZicmdqaGdjZGF3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2MjUzNzgsImV4cCI6MjEwMzIwMTM3OH0.HLPqguyGiEnSC9s3uR6u4J1lpQZpRQRvGXi4ATmP1cI|GET|/rest/v1/workouts?select=*&limit=1|
+          gymnastic|https://byjevwbeozvzhozcfgqu.supabase.co|sb_publishable_UzSQlDbKmYMtoixQzNprLw_v8zhQty6|POST|/rest/v1/rpc/gym_class_names|{}
+          Bodyweight_Training|https://tufoatmpespwqeeklkhi.supabase.co|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR1Zm9hdG1wZXNwd3FlZWtsa2hpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0MDIzNjQsImV4cCI6MjEwNjk3ODM2NH0.P6-CyS_1cqKISdhkoiH9_jvIfnFfWO7ekU2v93DJQBU|POST|/rest/v1/rpc/bw_list_classes|{}
+          LIST
+          exit $fail
