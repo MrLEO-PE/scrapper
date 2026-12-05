@@ -1,4 +1,4 @@
-name: Supabase keep-alive
+name: Supabase keep-alive and app health
 
 # Free Supabase projects pause after ~7 days with too little database activity.
 # This runs a real query on each app's project every 3 days so none of them
@@ -9,7 +9,7 @@ name: Supabase keep-alive
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/supabase-keepalive.yml]
+    paths: [.github/workflows/supabase-keepalive.yml, tools/check_pages.py, tools/activity_report.py]
   schedule:
     - cron: "23 2 */3 * *"
 
@@ -45,3 +45,49 @@ jobs:
           Bodyweight_Training|https://tufoatmpespwqeeklkhi.supabase.co|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR1Zm9hdG1wZXNwd3FlZWtsa2hpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0MDIzNjQsImV4cCI6MjEwNjk3ODM2NH0.P6-CyS_1cqKISdhkoiH9_jvIfnFfWO7ekU2v93DJQBU|POST|/rest/v1/rpc/bw_list_classes|{}
           LIST
           exit $fail
+
+  # Apps used often: page loads and its inline JavaScript parses.
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Check pages
+        run: |
+          B=https://mrleo-pe.github.io
+          python3 tools/check_pages.py \
+            "IGCSE workbook=$B/IGCSE/" \
+            "Gym training=$B/GYM-TRAINING/" \
+            "PE Hub (Track)=$B/Track/" \
+            "Programme planner=$B/Programmation-planner/" \
+            "Job scraper report=$B/scrapper/" \
+            "Handball=$B/handball/" \
+            "Gymnastics=$B/gymnastic/" \
+            "Dance=$B/dance/"
+
+  # Days since you last changed each repo. Shown on every run's summary page,
+  # and posted as an issue on the 1st of each month so GitHub emails it.
+  activity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Report idle projects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/activity_report.py MrLEO-PE > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cat report.md
+          if [ "${{ github.event_name }}" = schedule ] && [ "$(date -u +%d)" = 01 ]; then
+            gh issue create -R "$GITHUB_REPOSITORY" --title "Project activity $(date -u +'%B %Y')" --body-file report.md
+          fi
