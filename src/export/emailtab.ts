@@ -11,6 +11,9 @@
 import type { Recipient } from "./recipients.ts";
 import { FORM_LABEL } from "../enrich/knownforms.ts";
 
+/** Opens a Gmail compose window; mailto: would open the system mail app (Outlook on Windows). */
+export const GMAIL = "https://mail.google.com/mail/?view=cm&fs=1&to=";
+
 const esc = (s: unknown): string =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -120,7 +123,7 @@ export function emailTabBody(recipients: Recipient[]): string {
     // Every other address on file. Nothing is dropped: any of them reaches the school.
     const KIND: Record<string, string> = { careers: "careers", hr: "HR", principal: "principal", info: "info", admin: "admin", other: "" };
     const chip = (o: Recipient["others"][number]) =>
-      `<a class="em-addr" href="mailto:${esc(o.email)}">${esc(o.email)}</a>${KIND[o.kind] ? ` <i>${esc(KIND[o.kind]!)}</i>` : ""}`;
+      `<a class="em-addr" href="${esc(GMAIL + encodeURIComponent(o.email))}" target="_blank" rel="noopener">${esc(o.email)}</a>${KIND[o.kind] ? ` <i>${esc(KIND[o.kind]!)}</i>` : ""}`;
     const shown = r.others.slice(0, 5);
     const rest = r.others.slice(5);
     const othersHtml = r.others.length
@@ -134,7 +137,7 @@ export function emailTabBody(recipients: Recipient[]): string {
     return `  <li class="em-item" data-email="${esc(r.email)}" data-schools="${esc(JSON.stringify(names))}" data-flagged="${r.flags.length ? "1" : "0"}"data-country="${esc(r.country ?? "")}" data-tier="${esc(r.tier)}" data-fact="${esc(r.factQuality)}" data-applied-at="${esc(sentDate)}" data-skipped-at="${esc(skipDate)}" data-recent="${r.appliedRecently ? "1" : "0"}" data-form="${r.form ? "1" : "0"}" data-rank="${r.rank ?? ""}" data-share="${r.rankShare != null ? r.rankShare.toFixed(4) : ""}" data-idx="${idx}">
     <label class="tick"><input type="checkbox" class="em-pick" data-mark="rcpt|${esc(r.email)}"><span class="box" aria-hidden="true"></span></label>
     <div>
-      <p class="nr-name"><a class="em-mailto" href="mailto:${esc(r.email)}">${esc(r.email)}</a>
+      <p class="nr-name"><a class="em-mailto" href="${esc(GMAIL + encodeURIComponent(r.email))}" target="_blank" rel="noopener">${esc(r.email)}</a>
         <span class="em-tag em-tag-${esc(r.tier)}">${esc(TIER_LABEL[r.tier])}</span>
         <span class="em-tag em-tag-fact-${esc(r.factQuality)}">${esc(FACT_LABEL[r.factQuality])}</span>
       </p>
@@ -440,7 +443,7 @@ export const EMAIL_TAB_SCRIPT = `
       btn.textContent = "copied!";
       btn.classList.add("copied");
       setTimeout(function () { btn.textContent = original; btn.classList.remove("copied"); }, 1400);
-    }).catch(function () { /* clipboard unavailable — mailto/select-all still work */ });
+    }).catch(function () { /* clipboard unavailable — Gmail link/select-all still work */ });
   }
 
   // The letter as formatted text: bold where it is bold, and "my website" as a real link, so

@@ -20,6 +20,7 @@
 import { loadGroups, schoolGroup } from "./groups.ts";
 import { isTargetCountry, targetCountries } from "../directoryconfig.ts";
 import type { SchoolRow } from "../store/db.ts";
+import { GMAIL } from "./emailtab.ts";
 
 export interface GroupPortal {
   name: string;
@@ -150,7 +151,7 @@ ${list.map((s) => `  <li class="nr-item">
     <span class="nr-links">
       ${s.website ? "" : `<span class="nr-btn warn">no website yet</span>`}
       ${s.careers_url ? `<a class="nr-btn" href="${esc(s.careers_url)}" target="_blank" rel="noopener">Careers</a>` : ""}
-      ${s.school_email ? `<a class="nr-btn" href="mailto:${esc(s.school_email)}">${esc(s.school_email)}</a>` : ""}
+      ${s.school_email ? `<a class="nr-btn" href="${esc(GMAIL + encodeURIComponent(s.school_email))}" target="_blank" rel="noopener">${esc(s.school_email)}</a>` : ""}
     </span>
   </li>`).join("\n")}
 </ul>`).join("\n")}

@@ -12,6 +12,7 @@ import type { JobRow, SchoolRow } from "../store/db.ts";
 import { findSkipped } from "../ledger.ts";
 import { daysUntil, ledger, resolveFields, type FieldContext, type FieldDef } from "./fields.ts";
 import { JOB_LAYOUT } from "./layout.ts";
+import { GMAIL } from "./emailtab.ts";
 
 export interface SheetRow {
   job?: JobRow;
@@ -409,7 +410,7 @@ export function writeHtml(
       return `<a href="${esc(value)}" target="_blank" rel="noopener">${label}</a>`;
     }
     if (field.key === "career_email" || field.key === "school_email") {
-      return `<a href="mailto:${esc(value)}">${esc(value)}</a>`;
+      return `<a href="${esc(GMAIL + encodeURIComponent(value))}" target="_blank" rel="noopener">${esc(value)}</a>`;
     }
     /*
      * Same colour as the form underline, so the two "extra step" signals read
