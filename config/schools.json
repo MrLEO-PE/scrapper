@@ -532,7 +532,8 @@
       "website": "https://www.uwcthailand.ac.th",
       "country": "Thailand",
       "city": "Phuket",
-      "on": true
+      "on": false,
+      "note": "Unreadable by the scraper (403 / robots / no careers page, Dec 2026); covered by the Claude gaps check."
     },
     {
       "name": "UWC ISAK Japan",
@@ -546,14 +547,16 @@
       "website": "https://www.uwcchina.org",
       "country": "China",
       "city": "Changshu",
-      "on": true
+      "on": false,
+      "note": "Unreadable by the scraper (403 / robots / no careers page, Dec 2026); covered by the Claude gaps check."
     },
     {
       "name": "UWC Mahindra College",
       "website": "https://www.muwci.net",
       "country": "India",
       "city": "Pune",
-      "on": true
+      "on": false,
+      "note": "Unreadable by the scraper (403 / robots / no careers page, Dec 2026); covered by the Claude gaps check."
     },
     {
       "name": "Li Po Chun United World College",
