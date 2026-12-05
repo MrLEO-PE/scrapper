@@ -68,6 +68,10 @@ jobs:
       # start "tvly-"). Without it the website finder still works from the email
       # addresses schools publish, it just cannot search.
       SCRAPPER_SEARCH_KEY: ${{ secrets.SCRAPPER_SEARCH_KEY }}
+      # Optional. The Gmail sender's web-app address and its shared secret
+      # (tools/gmail-sender.gs). Without them the letters are not posted anywhere.
+      SENDER_URL: ${{ secrets.SENDER_URL }}
+      SENDER_SECRET: ${{ secrets.SENDER_SECRET }}
 
     steps:
       # Check out the branch itself, not the commit that triggered the run.
@@ -118,8 +122,43 @@ jobs:
           ARGS="$ARGS --limit ${{ inputs.enrich_limit || '250' }}"
           node --experimental-strip-types --no-warnings src/cli.ts enrich $ARGS
 
+      # Quotes from schools' own pages, dropped in data/facts-inbox/ as CSV (README:
+      # "The facts inbox"). Each quote is checked against the page it cites before it
+      # is used; the files and the import report then move to done/, so nothing is
+      # imported twice. Before the site and the letters, so today's facts reach both.
+      - name: Import facts from the inbox
+        continue-on-error: true
+        run: |
+          shopt -s nullglob
+          files=(data/facts-inbox/*.csv)
+          if [ ${#files[@]} -eq 0 ]; then echo "No facts waiting."; exit 0; fi
+          node --experimental-strip-types --no-warnings src/cli.ts import-facts "${files[@]}" --apply
+          mkdir -p data/facts-inbox/done
+          stamp=$(date -u +%Y%m%d-%H%M)
+          for f in "${files[@]}"; do mv "$f" "data/facts-inbox/done/$stamp-$(basename "$f")"; done
+          cp data/facts-import-report.csv "data/facts-inbox/done/$stamp-report.csv"
+
       - name: Build the site
         run: node --experimental-strip-types --no-warnings src/cli.ts site
+
+      # The letters ready to send, posted to the Gmail sender in YOUR Google account.
+      # The repo is public, so they never go in it, and nothing here prints them.
+      # This runner has no record of who you wrote to (that stays on your PC and in
+      # the sender's private sheet); the sender itself skips anyone already written to.
+      - name: Post the ready letters to the Gmail sender
+        if: env.SENDER_URL != '' && env.SENDER_SECRET != ''
+        continue-on-error: true
+        run: |
+          node --experimental-strip-types --no-warnings src/cli.ts ready --limit 2000
+          jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, subject, school, country, city, bodyHtml, bodyText}]}' \
+            data/ready-queue.json > "$RUNNER_TEMP/queue.json"
+          curl -sS -L --max-time 60 -H "Content-Type: application/json" -o "$RUNNER_TEMP/reply.json" -d @"$RUNNER_TEMP/queue.json" "$SENDER_URL"
+          rm -f "$RUNNER_TEMP/queue.json" data/ready-queue.json data/sheet-queue.csv
+          if jq -e '.ok == true' "$RUNNER_TEMP/reply.json" > /dev/null; then
+            echo "The Gmail sender took $(jq '.letters' "$RUNNER_TEMP/reply.json") letters."
+          else
+            echo "::warning::The Gmail sender did not take the letters: $(head -c 200 "$RUNNER_TEMP/reply.json")"
+          fi
 
       # Opens an issue listing leadership roles and anything closing within a
       # week. GitHub emails you when an issue is opened, which makes this the
@@ -190,6 +229,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f data/jobs.db data/address-book.jsonl
+          git add -A data/facts-inbox
 
           if git diff --staged --quiet; then
             echo "Database unchanged — nothing to commit."

@@ -1,0 +1,230 @@
+/**
+ * Sends your ready application letters from YOUR Gmail (Google Apps Script),
+ * once a day, a few at a time. Nothing is installed on a server.
+ *
+ * HOW THE LETTERS GET HERE. The repo is public, so the letters never go into
+ * it. After each scrape the GitHub workflow POSTs the ready letters to this
+ * script's web-app address with a shared secret; the script keeps them in a
+ * private file in your Drive. Who you wrote to stays in a private sheet in
+ * your Drive ("Jobs sender log"), never in the repo.
+ *
+ * SETUP: README, section "Send the ready letters from Gmail". In short:
+ *  1. script.google.com -> New project -> paste this whole file.
+ *  2. Project Settings -> Script properties -> add
+ *       QUEUE_SECRET = a long random password (the same one goes in GitHub)
+ *       CV_FILE_ID   = the Drive file ID of your CV (PDF)
+ *       DRY_RUN      = true   (drafts only; set false yourself to really send)
+ *  3. Run  setup()  once and approve the permissions.
+ *  4. Deploy -> New deployment -> Web app, Execute as: Me, Who has access:
+ *     Anyone. The URL goes into GitHub as SENDER_URL.
+ *
+ * OPTIONAL SCRIPT PROPERTIES
+ *   PAUSE_UNTIL       2027-01-04    nothing is drafted or sent before this day
+ *   TARGET_COUNTRIES  Vietnam, Thailand   these first, in this order
+ *   TARGET_CITIES     Hanoi, Bangkok      these first, in this order
+ *   ONLY_TARGETS      true    with targets set: only them (false: them first, then the rest)
+ *   DAILY_START 20, DAILY_STEP 10, DAILY_MAX 80   the ramp, per week since the first real send
+ *   DAILY_CAP         a fixed number a day instead of the ramp
+ *   SUMMARY_TO        where the daily summary goes (default: this account)
+ *
+ * NEVER TWICE. An address is skipped when the log sheet has it, or when your
+ * Gmail Sent folder already holds a message to it. It is logged before the
+ * send, so a send that fails half-way is not retried: better one letter
+ * missing than one sent twice. Errors are listed in the daily summary.
+ */
+
+var HARD_STOP = 90; // a free Gmail account may send to about 100 recipients a day
+var APPLIED_LABEL = "Jobs/Applied";
+var DRAFT_LABEL = "Jobs/Draft";
+var LOG_NAME = "Jobs sender log";
+var QUEUE_NAME = "jobs-sender-queue.json";
+
+function setup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "sendDaily") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("sendDaily").timeBased().everyDays(1).atHour(8).create();
+  logSheet_();
+  GmailApp.getUserLabelByName(APPLIED_LABEL) || GmailApp.createLabel(APPLIED_LABEL);
+  GmailApp.getUserLabelByName(DRAFT_LABEL) || GmailApp.createLabel(DRAFT_LABEL);
+  // Asks for the Drive permission now, not at eight tomorrow morning.
+  var cv = PropertiesService.getScriptProperties().getProperty("CV_FILE_ID");
+  if (cv) console.log("CV found: " + DriveApp.getFileById(cv).getName());
+}
+
+/** The workflow posts {secret, letters}; your PC posts {secret, action: "sync", sent} (npm run sync-sent). */
+function doPost(e) {
+  var props = PropertiesService.getScriptProperties();
+  var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+  var secret = props.getProperty("QUEUE_SECRET");
+  if (!secret || body.secret !== secret) return json_({ ok: false, error: "wrong secret" });
+
+  if (body.action === "sync") {
+    var sheet = logSheet_();
+    var known = loggedEmails_(sheet, true);
+    (body.sent || []).forEach(function (r) {
+      var email = String(r.email || "").toLowerCase();
+      if (!email || known[email]) return;
+      sheet.appendRow([r.date || "", email, (r.schools || []).join(" / "), "", "sent", "from the sent log on your PC"]);
+      known[email] = true;
+    });
+    return json_({ ok: true, sent: sentRows_(sheet) });
+  }
+
+  var letters = (body.letters || []).filter(function (l) { return l.to && l.subject && l.bodyHtml; });
+  var content = JSON.stringify({ received: new Date().toISOString(), letters: letters });
+  var id = props.getProperty("QUEUE_FILE_ID");
+  if (id) DriveApp.getFileById(id).setContent(content);
+  else props.setProperty("QUEUE_FILE_ID", DriveApp.createFile(QUEUE_NAME, content, MimeType.PLAIN_TEXT).getId());
+  return json_({ ok: true, letters: letters.length });
+}
+
+function sendDaily() {
+  var p = PropertiesService.getScriptProperties().getProperties();
+  var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var lines = [];
+  var errors = [];
+  // A holiday pause is quiet: no summary every morning to say nothing happened.
+  if (p.PAUSE_UNTIL && today < p.PAUSE_UNTIL) return console.log("paused until " + p.PAUSE_UNTIL);
+
+  var sheet = logSheet_();
+  // While drafting, a drafted address counts as done too, or every morning would draft it again.
+  var done = loggedEmails_(sheet, dry);
+  var room = dailyCap_(p, p.FIRST_SEND_DATE || today, today) - countToday_(sheet, today, dry);
+  if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
+  var letters = pickLetters_(readQueue_(p), done, targets_(p), Math.max(0, room));
+
+  var cv = null;
+  try { cv = p.CV_FILE_ID ? DriveApp.getFileById(p.CV_FILE_ID).getBlob() : null; } catch (err) { cv = null; }
+  if (!cv && !dry) return summary_(p, dry, "nothing sent: CV_FILE_ID is missing or the file cannot be opened", [], []);
+
+  var label = GmailApp.getUserLabelByName(dry ? DRAFT_LABEL : APPLIED_LABEL) || GmailApp.createLabel(dry ? DRAFT_LABEL : APPLIED_LABEL);
+  letters.forEach(function (l) {
+    var email = l.to.toLowerCase();
+    if (GmailApp.search("in:sent to:" + email, 0, 1).length) {
+      sheet.appendRow([today, email, l.school || "", l.subject, "sent", "already in Gmail Sent, skipped"]);
+      return;
+    }
+    // Logged first: a send that fails half-way must not be tried again tomorrow.
+    sheet.appendRow([today, email, l.school || "", l.subject, dry ? "draft" : "sent", ""]);
+    var row = sheet.getLastRow();
+    try {
+      var draft = GmailApp.createDraft(l.to, l.subject, l.bodyText || "", { htmlBody: l.bodyHtml, attachments: cv ? [cv] : [] });
+      var msg = dry ? draft.getMessage() : draft.send();
+      msg.getThread().addLabel(label);
+      lines.push((l.school || email) + (l.country ? " (" + l.country + ")" : ""));
+    } catch (err) {
+      sheet.getRange(row, 5, 1, 2).setValues([["error", String(err).slice(0, 200)]]);
+      errors.push(email + ": " + err);
+    }
+  });
+
+  if (!dry && lines.length && !p.FIRST_SEND_DATE) PropertiesService.getScriptProperties().setProperty("FIRST_SEND_DATE", today);
+  return summary_(p, dry, null, lines, errors);
+}
+
+// --- pure helpers (tested in test/gmail-sender.test.ts) ---------------------
+
+/** Letters allowed today: the ramp (start + step a week, up to max), or DAILY_CAP; never over HARD_STOP. */
+function dailyCap_(p, firstSendDate, today) {
+  var num = function (v, d) { var n = parseInt(v, 10); return isNaN(n) ? d : n; };
+  var cap;
+  if (p.DAILY_CAP) cap = num(p.DAILY_CAP, 20);
+  else {
+    var weeks = Math.max(0, Math.floor((Date.parse(today) - Date.parse(firstSendDate)) / (7 * 86400000)));
+    cap = Math.min(num(p.DAILY_MAX, 80), num(p.DAILY_START, 20) + num(p.DAILY_STEP, 10) * (weeks || 0));
+  }
+  return Math.max(0, Math.min(cap, HARD_STOP));
+}
+
+/**
+ * Which letters go today: complete ones only, never an address in `done` or
+ * twice in one queue, the target countries and cities first in the order you
+ * gave them (only them when onlyTargets), at most `room`.
+ */
+function pickLetters_(letters, done, t, room) {
+  var rank = function (list, v) {
+    var i = list.indexOf(String(v || "").trim().toLowerCase());
+    return i < 0 ? list.length : i;
+  };
+  var seen = {};
+  var keep = [];
+  letters.forEach(function (l, i) {
+    if (!l || !l.to || !l.subject || !l.bodyHtml) return;
+    var email = String(l.to).toLowerCase();
+    if (done[email] || seen[email]) return;
+    seen[email] = true;
+    var c = rank(t.countries, l.country);
+    var y = rank(t.cities, l.city);
+    if (t.onlyTargets && ((t.countries.length && c === t.countries.length) || (t.cities.length && y === t.cities.length))) return;
+    keep.push({ l: l, c: c, y: y, i: i });
+  });
+  keep.sort(function (a, b) { return a.c - b.c || a.y - b.y || a.i - b.i; });
+  return keep.slice(0, Math.max(0, room)).map(function (k) { return k.l; });
+}
+
+function targets_(p) {
+  var list = function (v) {
+    return String(v || "").split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(String);
+  };
+  return { countries: list(p.TARGET_COUNTRIES), cities: list(p.TARGET_CITIES), onlyTargets: String(p.ONLY_TARGETS || "true").toLowerCase() !== "false" };
+}
+
+// --- storage ------------------------------------------------------------------
+
+function logSheet_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty("LOG_SHEET_ID");
+  if (id) return SpreadsheetApp.openById(id).getSheets()[0];
+  var ss = SpreadsheetApp.create(LOG_NAME);
+  props.setProperty("LOG_SHEET_ID", ss.getId());
+  var sheet = ss.getSheets()[0];
+  sheet.appendRow(["Date", "Email", "Schools", "Subject", "Status", "Note"]);
+  return sheet;
+}
+
+/** Every address already written to (status sent or error); drafts too when `withDrafts`. */
+function loggedEmails_(sheet, withDrafts) {
+  var out = {};
+  sheet.getDataRange().getValues().slice(1).forEach(function (r) {
+    var status = r[4];
+    if (status === "sent" || status === "error" || (withDrafts && status === "draft")) out[String(r[1]).toLowerCase()] = true;
+  });
+  return out;
+}
+
+function countToday_(sheet, today, dry) {
+  return sheet.getDataRange().getValues().slice(1).filter(function (r) {
+    var day = r[0] instanceof Date ? Utilities.formatDate(r[0], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(r[0]);
+    return day === today && r[4] === (dry ? "draft" : "sent") && !r[5];
+  }).length;
+}
+
+function sentRows_(sheet) {
+  return sheet.getDataRange().getValues().slice(1).filter(function (r) { return r[4] === "sent"; }).map(function (r) {
+    var day = r[0] instanceof Date ? Utilities.formatDate(r[0], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(r[0]);
+    return { email: String(r[1]).toLowerCase(), date: day, schools: String(r[2] || "").split(" / ").filter(String) };
+  });
+}
+
+function readQueue_(p) {
+  if (!p.QUEUE_FILE_ID) return [];
+  return JSON.parse(DriveApp.getFileById(p.QUEUE_FILE_ID).getBlob().getDataAsString()).letters || [];
+}
+
+function summary_(p, dry, note, lines, errors) {
+  var to = p.SUMMARY_TO || Session.getEffectiveUser().getEmail();
+  var head = note
+    ? note
+    : dry
+      ? lines.length + " drafts made. DRY_RUN is on: nothing was sent. Read them in Gmail under " + DRAFT_LABEL + "."
+      : lines.length + " letters sent, labelled " + APPLIED_LABEL + ".";
+  var body = [head, ""].concat(lines.map(function (s) { return "- " + s; }));
+  if (errors.length) body = body.concat(["", "Errors (these addresses will not be tried again; send by hand if you want):"], errors);
+  MailApp.sendEmail(to, "Applications " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "d MMM") + ": " + (note ? "nothing sent" : lines.length + (dry ? " drafts" : " sent")), body.join("\n"));
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

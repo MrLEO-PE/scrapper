@@ -1,0 +1,54 @@
+/**
+ * The Gmail sender's daily cap and never-twice rule. The script runs in
+ * Google Apps Script, so its file is loaded as it is and only the pure
+ * helpers are called; nothing touches Gmail.
+ */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const gs: any = {};
+vm.runInNewContext(readFileSync("tools/gmail-sender.gs", "utf8"), gs);
+const noTargets = { countries: [], cities: [], onlyTargets: true };
+const letter = (to: string, country = "Vietnam", city = "Hanoi") => ({ to, subject: "PE teacher", bodyHtml: "<p>Hi</p>", country, city });
+// The script's arrays come from another realm, so compare plain copies.
+const pick = (...a: unknown[]) => JSON.parse(JSON.stringify(gs.pickLetters_(...a)));
+
+test("the daily cap starts at 20 and adds 10 a week up to 80", () => {
+  assert.equal(gs.dailyCap_({}, "2026-12-01", "2026-12-01"), 20);
+  assert.equal(gs.dailyCap_({}, "2026-12-01", "2026-12-07"), 20);
+  assert.equal(gs.dailyCap_({}, "2026-12-01", "2026-12-08"), 30);
+  assert.equal(gs.dailyCap_({}, "2026-12-01", "2027-03-01"), 80);
+});
+
+test("a fixed or raised cap never passes the hard stop of 90", () => {
+  assert.equal(gs.dailyCap_({ DAILY_CAP: "5" }, "2026-12-01", "2027-03-01"), 5);
+  assert.equal(gs.dailyCap_({ DAILY_CAP: "500" }, "2026-12-01", "2026-12-01"), 90);
+  assert.equal(gs.dailyCap_({ DAILY_MAX: "200", DAILY_START: "100" }, "2026-12-01", "2026-12-01"), 90);
+});
+
+test("never writes to an address already written to, or twice from one queue", () => {
+  const out = pick([letter("A@school.org"), letter("b@school.org"), letter("B@School.org")], { "a@school.org": true }, noTargets, 10);
+  assert.deepEqual(out.map((l: any) => l.to), ["b@school.org"]);
+});
+
+test("stops at the room left today, and skips incomplete letters", () => {
+  const out = pick([letter("a@x.org"), { to: "b@x.org", subject: "", bodyHtml: "x" }, letter("c@x.org"), letter("d@x.org")], {}, noTargets, 2);
+  assert.deepEqual(out.map((l: any) => l.to), ["a@x.org", "c@x.org"]);
+  assert.deepEqual(pick([letter("a@x.org")], {}, noTargets, -3), []);
+});
+
+test("target countries go first in the order given; only them unless told otherwise", () => {
+  const queue = [letter("cn@x.org", "China", "Beijing"), letter("th@x.org", "Thailand", "Bangkok"), letter("vn@x.org", "Vietnam", "Hanoi")];
+  const t = { countries: ["vietnam", "thailand"], cities: [], onlyTargets: true };
+  assert.deepEqual(pick(queue, {}, t, 10).map((l: any) => l.to), ["vn@x.org", "th@x.org"]);
+  assert.deepEqual(pick(queue, {}, { ...t, onlyTargets: false }, 10).map((l: any) => l.to), ["vn@x.org", "th@x.org", "cn@x.org"]);
+  assert.deepEqual(pick(queue, {}, { countries: [], cities: ["bangkok"], onlyTargets: true }, 10).map((l: any) => l.to), ["th@x.org"]);
+});
+
+test("reads the target lists from the script properties", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(gs.targets_({ TARGET_COUNTRIES: " Vietnam, Thailand ,", ONLY_TARGETS: "false" }))),
+    { countries: ["vietnam", "thailand"], cities: [], onlyTargets: false });
+});

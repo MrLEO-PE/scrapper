@@ -550,6 +550,121 @@ verify before relying on it.
 
 ---
 
+## Send the ready letters from Gmail
+
+`tools/gmail-sender.gs` is a small script that lives in **your own Gmail** (Google Apps
+Script, free). Every morning it drafts or sends the letters that are ready, a few a day, with
+your CV attached. It sends only letters that need no human check: complete, no flags, and a fact
+that belongs to that school alone (the rule in `src/export/readyqueue.ts`).
+
+**Private by design.** This repo is public, so the letters, the addresses and the record of who
+you wrote to never go in it. After each scrape, the workflow posts the ready letters straight to
+your script with a secret password. The script keeps them in a private file in your Drive, and
+writes every send to a private sheet in your Drive called **Jobs sender log**.
+
+**It never writes to the same address twice.** It skips any address that is in the log sheet,
+or that your Gmail *Sent* folder already has a message to. It logs a letter *before* sending it,
+so a send that fails half-way is not tried again: one letter missing beats one sent twice.
+
+**It starts in practice mode.** `DRY_RUN` is `true` until you change it: the script only makes
+Gmail **drafts** (label *Jobs/Draft*) for you to read. Set it to `false` when you are happy, and it
+sends for real (label *Jobs/Applied*). Every morning it emails you a summary: how many, which
+schools, any errors.
+
+### Setup, about 10 minutes, in this order
+
+1. **Put your CV in Google Drive.** Open it in Drive and copy its ID: the long part of the address
+   between `/d/` and `/view`.
+2. **Make a password** for the script and GitHub to share. Any long random text, for example
+   from a password manager. Call it *the secret* below.
+3. **Create the script.** Go to [script.google.com](https://script.google.com) → *New project*.
+   Delete what is there, paste the whole of `tools/gmail-sender.gs`, and save.
+4. **Add its settings.** ⚙ *Project Settings* → *Script properties* → *Add script property*:
+
+   | Property | Value |
+   |---|---|
+   | `QUEUE_SECRET` | the secret |
+   | `CV_FILE_ID` | the ID from step 1 |
+   | `DRY_RUN` | `true` |
+
+5. **Run `setup` once.** Back in the editor, pick `setup` in the function menu and press *Run*.
+   Google asks you to approve Gmail, Drive and Sheets access for your own script. Approve
+   (*Advanced* → *Go to project* if it warns that the app is unverified: you wrote it). This
+   creates the daily 8 am trigger, the labels and the log sheet.
+6. **Publish it as a web app.** *Deploy* → *New deployment* → ⚙ *Web app*. Set *Execute as:*
+   **Me** and *Who has access:* **Anyone**. Press *Deploy* and copy the **Web app URL**. The secret
+   is what keeps strangers out. If you change the script later, use *Manage deployments* → ✏ →
+   *New version*, or the URL changes.
+7. **Tell GitHub.** In this repo: *Settings* → *Secrets and variables* → *Actions* →
+   *New repository secret*, twice: `SENDER_URL` = the web app URL, `SENDER_SECRET` = the secret.
+8. **Tell the script who you already wrote to.** On your PC, make a file called `.env` in this
+   folder (it is gitignored) with two lines:
+
+   ```
+   SENDER_URL=the web app URL
+   SENDER_SECRET=the secret
+   ```
+
+   then run `npm run sync-sent`. That sends `data/sent-log.jsonl` to the script's private log, and
+   copies back anyone the script wrote to. Run it again whenever you like; it never duplicates.
+9. **Run the workflow once** (Actions → *Scrape PE jobs* → *Run workflow*). Its log should say
+   *"The Gmail sender took N letters."* Tomorrow at 8 am the drafts appear in Gmail.
+10. **Read the drafts.** When they read right, set `DRY_RUN` to `false`. That is the only switch
+    between practice and real sending.
+
+### Choosing who gets written to first, and how many a day
+
+All optional, as script properties:
+
+| Property | Example | What it does |
+|---|---|---|
+| `TARGET_COUNTRIES` | `Vietnam, Thailand` | These countries first, in this order |
+| `TARGET_CITIES` | `Hanoi, Bangkok` | These cities first, in this order |
+| `ONLY_TARGETS` | `true` (default) | With targets set: only them. `false`: them first, then everyone else |
+| `DAILY_START` / `DAILY_STEP` / `DAILY_MAX` | `20` / `10` / `80` | The ramp: 20 a day, 10 more each week after the first real send, up to 80 |
+| `DAILY_CAP` | `15` | A fixed number a day instead of the ramp |
+| `PAUSE_UNTIL` | `2027-01-04` | Nothing drafted or sent, and no summary, before this day (holidays) |
+| `SUMMARY_TO` | `you@example.com` | Where the daily summary goes (default: the Gmail account itself) |
+
+Whatever you set, it never sends more than **90 a day** (a free Gmail account may send to about
+100 recipients a day), and in real mode it also stops at Gmail's own remaining quota.
+
+### The facts inbox
+
+Most letters are not ready because nothing true and specific is known about the school yet. A
+quote from the school's own website fixes that. Drop CSV files in **`data/facts-inbox/`** (by
+hand, or from a daily Claude task). Each scrape imports them with `import-facts --apply`, then
+moves the file and its report to `data/facts-inbox/done/`, so nothing is imported twice.
+
+The format is the one `npm run import-facts` reads. One header row, then one row per fact:
+
+```csv
+school_key,type,quote,url
+example-international-school|thailand,values,"Every child is known, valued and challenged to do their best",https://example.school/about-us
+example-international-school|thailand,accreditation,"The school is fully accredited by the Council of International Schools",https://example.school/accreditation
+another-example-school|south-korea,none,,
+```
+
+- **school_key**: the school's key in the database, like `saint-paul-american-scholars|south-korea`.
+  `data/facts-needed.csv` lists the schools still waiting for a fact, with their keys and websites.
+- **type**: `values`, `mission` or `vision` for the school's own words (the best: it becomes
+  the letter's value line); `pe` for a sport fact (never imported automatically, listed for you);
+  `none` when nothing was found. Any other word (`accreditation`, `founded`, `ib`) is read as
+  a plain fact, kept only if it says who accredited the school, when it was founded, or that it is
+  an IB World School.
+- **quote**: copied word for word from the page, in English. Values, mission and vision quotes need
+  4 to 22 words, no "…" and no "mission"/"vision" inside the quote.
+- **url**: the page the quote is on. **The quote is checked against that page before it is
+  used**, and anything that is not found word for word is rejected. The report in `done/` says
+  which rows were imported, rejected or left for you, and why.
+
+### The weekly "needs a check" issue
+
+Every Monday the *Letters that need a check* workflow opens one issue listing the letters only you
+can clear, best-ranked schools first: the school, what to check, and a link to the page to check it
+on. Last week's issue is closed, so only one is ever open. Like everything in a public repo, the
+issue is public: it names the school and the reason, never the address or the letter.
+
 ## Running it from GitHub (no terminal)
 
 The repository ships a GitHub Actions workflow that runs the whole pipeline in the cloud and

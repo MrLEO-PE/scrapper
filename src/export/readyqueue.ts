@@ -52,6 +52,30 @@ export function notReadyReason(r: Recipient): string | null {
   return null;
 }
 
+/**
+ * The letters a person has to look at first, for the weekly GitHub issue. The
+ * repo is public, so the issue says the school, why and where to check, never
+ * the address or the letter.
+ */
+export function needsCheckMarkdown(schools: SchoolRow[], max = 150): string | null {
+  const rows = buildRecipients(schools)
+    .filter((r) => !r.lastSent && !r.skipped && notReadyReason(r)?.startsWith("needs a check:"))
+    .map((r) => {
+      const link = r.brief.careersPage ?? r.brief.website;
+      const cell = (s: string) => s.replace(/\|/g, "/").replace(/\s+/g, " ");
+      return `| ${cell(r.schools.map((s) => s.name).join(" / "))} | ${cell(r.country ?? "")} | ${cell(r.flags[0]!)} | ${link ? `[open](${link})` : ""} |`;
+    });
+  if (!rows.length) return null;
+  return [
+    `${rows.length} letters wait for a check by you. Clear one, and the next scrape can put it in the ready queue.`,
+    "",
+    "| School | Country | What to check | Page |",
+    "|---|---|---|---|",
+    ...rows.slice(0, max),
+    ...(rows.length > max ? ["", `…and ${rows.length - max} more.`] : []),
+  ].join("\n");
+}
+
 export function writeReadyQueue(
   schools: SchoolRow[],
   cvPath: string | undefined,
@@ -76,6 +100,9 @@ export function writeReadyQueue(
       to: r.email,
       subject: r.subject,
       school: r.schools.map((s) => s.name).join(" / "),
+      // For the Gmail sender's TARGET_COUNTRIES / TARGET_CITIES.
+      country: r.country,
+      city: r.city,
       bodyHtml: letterHtml(r.marked),
       bodyText: r.body,
       afterSend: `npm run mark-sent -- ${r.email}`,

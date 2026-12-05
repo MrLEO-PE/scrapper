@@ -32,6 +32,8 @@
     "report": "node --experimental-strip-types --no-warnings src/cli.ts report",
     "import-facts": "node --experimental-strip-types --no-warnings src/cli.ts import-facts",
     "ready": "node --experimental-strip-types --no-warnings src/cli.ts ready",
+    "needs-check": "node --experimental-strip-types --no-warnings src/cli.ts needs-check",
+    "sync-sent": "node --experimental-strip-types --no-warnings src/cli.ts sync-sent",
     "site": "node --experimental-strip-types --no-warnings src/cli.ts site",
     "health": "node --experimental-strip-types --no-warnings src/cli.ts health",
     "alerts": "node --experimental-strip-types --no-warnings src/cli.ts alerts",

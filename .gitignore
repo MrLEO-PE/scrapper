@@ -4,6 +4,7 @@ data/*
 !data/address-book.jsonl
 !data/applications.jsonl
 !data/inbox/
+!data/facts-inbox/
 site/
 node_modules/
 *.log

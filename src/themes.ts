@@ -102,9 +102,9 @@ async function scan(s: School): Promise<Result> {
   }
   // strict: one person, or nobody
   if (names.size === 1) {
-    const [[n, u]] = [...names];
-    res.principal = n!;
-    res.principalSource = u!;
+    const [n, u] = [...names][0]!;
+    res.principal = n;
+    res.principalSource = u;
   }
   return res;
 }

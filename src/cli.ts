@@ -11,7 +11,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadSentLog, recordSent } from "./sentlog.ts";
 import { loadSkipLog, recordSkipped } from "./skiplog.ts";
@@ -49,7 +49,7 @@ import { readLedger } from "./ledger.ts";
 import { checkHealth, healthMarkdown, problems } from "./health.ts";
 import { forgetVerified, loadVerified, recordVerified } from "./export/verifiednames.ts";
 import { principalFor } from "./export/factsource.ts";
-import { writeReadyQueue } from "./export/readyqueue.ts";
+import { needsCheckMarkdown, writeReadyQueue } from "./export/readyqueue.ts";
 import { importFacts } from "./importfacts.ts";
 import { isTargetCountry, targetCountries } from "./directoryconfig.ts";
 import {
@@ -949,6 +949,34 @@ async function main(): Promise<void> {
       const r = writeReadyQueue(schools, cv, Number(str(args, "limit") ?? 15));
       log.ok(`${r.readyTotal} letters ready in all (${r.ready} queued today), ${r.notReady} still need a person  ->  ${r.path}`);
       if (!r.cvOk) log.warn(`CV not found${cv ? ` at ${cv}` : ""} - pass --cv "full path to CV.pdf" or set CV_PATH`);
+      break;
+    }
+
+    case "needs-check": {
+      // The weekly issue: letters only a person can clear. Exits 1 when there are none, so the workflow opens nothing.
+      const targets = targetCountries();
+      const md = needsCheckMarkdown([...getSchools().values()].filter((s) => isTargetCountry(s.country, targets)));
+      if (!md) { log.info("no letter waits for a check"); process.exitCode = 1; break; }
+      const out = str(args, "out");
+      if (out) writeFileSync(out, md); else log.plain(md);
+      break;
+    }
+
+    case "sync-sent": {
+      // Tells the Gmail sender (tools/gmail-sender.gs) every address in data/sent-log.jsonl, and adds
+      // the ones it wrote to back here. Private both ways: the sent log never goes in the public repo.
+      if (existsSync(".env")) process.loadEnvFile(".env");
+      const url = process.env.SENDER_URL, secret = process.env.SENDER_SECRET;
+      if (!url || !secret) { log.error("put SENDER_URL and SENDER_SECRET in a .env file first (README: Send the ready letters from Gmail)"); process.exitCode = 1; break; }
+      const local = loadSentLog();
+      // A POST to an Apps Script web app answers with a redirect to its reply, which fetch follows.
+      const res = await fetch(url, { method: "POST", body: JSON.stringify({ secret, action: "sync", sent: [...local.values()] }) });
+      let reply: { ok?: boolean; error?: string; sent?: { email: string; date: string; schools: string[] }[] } = {};
+      try { reply = JSON.parse(await res.text()); } catch { /* an HTML error page: reported below */ }
+      if (!reply.ok) { log.error(`the Gmail sender did not accept it: ${reply.error ?? `HTTP ${res.status}, is SENDER_URL the web-app address?`}`); process.exitCode = 1; break; }
+      const fresh = (reply.sent ?? []).filter((s) => !local.has(s.email));
+      recordSent(fresh);
+      log.ok(`the Gmail sender knows the ${local.size} addresses written to from here; ${fresh.length} it wrote to were added to data/sent-log.jsonl`);
       break;
     }
 
