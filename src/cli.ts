@@ -963,20 +963,36 @@ async function main(): Promise<void> {
     }
 
     case "sync-sent": {
-      // Tells the Gmail sender (tools/gmail-sender.gs) every address in data/sent-log.jsonl, and adds
-      // the ones it wrote to back here. Private both ways: the sent log never goes in the public repo.
+      // Tells the Gmail sender (tools/gmail-sender.gs) every address in data/sent-log.jsonl, and brings
+      // back your Gmail's own history: every application sent (by hand or by the script) and every answer.
+      // Private both ways: the sent log and the replies never go in the public repo (data/ is gitignored).
       if (existsSync(".env")) process.loadEnvFile(".env");
       const url = process.env.SENDER_URL, secret = process.env.SENDER_SECRET;
       if (!url || !secret) { log.error("put SENDER_URL and SENDER_SECRET in a .env file first (README: Send the ready letters from Gmail)"); process.exitCode = 1; break; }
       const local = loadSentLog();
       // A POST to an Apps Script web app answers with a redirect to its reply, which fetch follows.
       const res = await fetch(url, { method: "POST", body: JSON.stringify({ secret, action: "sync", sent: [...local.values()] }) });
-      let reply: { ok?: boolean; error?: string; sent?: { email: string; date: string; schools: string[] }[] } = {};
+      type Received = { from: string; to: string[]; date: string; subject: string; kind: "reply" | "auto" | "bounce" };
+      let reply: { ok?: boolean; error?: string; sent?: { email: string; date: string; schools: string[] }[]; history?: { sent: { email: string; date: string }[]; received: Received[] } } = {};
       try { reply = JSON.parse(await res.text()); } catch { /* an HTML error page: reported below */ }
       if (!reply.ok) { log.error(`the Gmail sender did not accept it: ${reply.error ?? `HTTP ${res.status}, is SENDER_URL the web-app address?`}`); process.exitCode = 1; break; }
-      const fresh = (reply.sent ?? []).filter((s) => !local.has(s.email));
-      recordSent(fresh);
-      log.ok(`the Gmail sender knows the ${local.size} addresses written to from here; ${fresh.length} it wrote to were added to data/sent-log.jsonl`);
+
+      // Each address once, the first time it was written to; the schools it covers, as mark-sent records them.
+      const schools = [...getSchools().values()];
+      const fresh = new Map<string, { email: string; date: string; schools: string[] }>();
+      for (const s of [...(reply.history?.sent ?? []), ...(reply.sent ?? [])].sort((a, b) => a.date.localeCompare(b.date))) {
+        if (local.has(s.email) || fresh.has(s.email)) continue;
+        fresh.set(s.email, { email: s.email, date: s.date, schools: schools.filter((x) => [x.career_email, x.contact_email, x.school_email].some((e) => e?.toLowerCase() === s.email)).map((x) => x.school_key) });
+      }
+      recordSent([...fresh.values()]);
+      const received = reply.history?.received ?? [];
+      writeFileSync(join("data", "replies.jsonl"), received.map((r) => JSON.stringify(r)).join("\n") + "\n");
+      log.ok(`${local.size} addresses were already in data/sent-log.jsonl; ${fresh.size} more found in Gmail were added`);
+
+      const kinds = (k: Received["kind"]) => received.filter((r) => r.kind === k).sort((a, b) => b.date.localeCompare(a.date));
+      log.step(`${kinds("reply").length} replies, ${kinds("auto").length} automatic replies, ${kinds("bounce").length} bounces  ->  data/replies.jsonl`);
+      for (const r of kinds("reply")) log.plain(`  ${r.date}  ${r.from.padEnd(36)} ${r.subject.slice(0, 70)}`);
+      if (kinds("bounce").length) log.plain(`\n  Bounced (the address is dead; find another for these schools):\n${kinds("bounce").map((r) => `  ${r.date}  ${r.to.join(", ") || r.from}`).join("\n")}`);
       break;
     }
 

@@ -38,6 +38,8 @@ var APPLIED_LABEL = "Jobs/Applied";
 var DRAFT_LABEL = "Jobs/Draft";
 var LOG_NAME = "Jobs sender log";
 var QUEUE_NAME = "jobs-sender-queue.json";
+// The application threads, sent and received, that npm run sync-sent reads back (your letters' subjects carry both).
+var HISTORY_QUERY = "subject:(Leo Sevin Application) newer_than:2y";
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -68,7 +70,7 @@ function doPost(e) {
       sheet.appendRow([r.date || "", email, (r.schools || []).join(" / "), "", "sent", "from the sent log on your PC"]);
       known[email] = true;
     });
-    return json_({ ok: true, sent: sentRows_(sheet) });
+    return json_({ ok: true, sent: sentRows_(sheet), history: history_() });
   }
 
   var letters = (body.letters || []).filter(function (l) { return l.to && l.subject && l.bodyHtml; });
@@ -124,7 +126,54 @@ function sendDaily() {
   return summary_(p, dry, null, lines, errors);
 }
 
+/**
+ * Your Gmail's own record of the applications, sent and received: every
+ * thread whose subject carries "Leo Sevin" and "Application", whoever sent it
+ * and from wherever (by hand, by this script, before any of it existed).
+ * Each answer is tied to the addresses you wrote to in that thread, and
+ * sorted into a reply, an automatic reply or a bounce.
+ */
+function history_() {
+  var me = Session.getEffectiveUser().getEmail().toLowerCase();
+  var tz = Session.getScriptTimeZone();
+  var sent = [];
+  var received = [];
+  for (var start = 0; start < 3000; start += 100) {
+    var threads = GmailApp.search(HISTORY_QUERY, start, 100);
+    if (!threads.length) break;
+    GmailApp.getMessagesForThreads(threads).forEach(function (msgs) {
+      var mine = msgs.filter(function (m) { return addresses_(m.getFrom()).indexOf(me) >= 0; });
+      var to = [];
+      mine.forEach(function (m) {
+        addresses_(m.getTo() + "," + m.getCc()).forEach(function (a) {
+          if (a === me || to.indexOf(a) >= 0) return;
+          to.push(a);
+          sent.push({ email: a, date: Utilities.formatDate(m.getDate(), tz, "yyyy-MM-dd"), subject: m.getSubject() });
+        });
+      });
+      msgs.forEach(function (m) {
+        var from = addresses_(m.getFrom())[0];
+        if (!from || from === me) return;
+        received.push({ from: from, to: to, date: Utilities.formatDate(m.getDate(), tz, "yyyy-MM-dd"), subject: m.getSubject(), kind: replyKind_(from, m.getSubject()) });
+      });
+    });
+  }
+  return { sent: sent, received: received };
+}
+
 // --- pure helpers (tested in test/gmail-sender.test.ts) ---------------------
+
+/** Every address in a From/To/Cc header, lower case: "Ann <a@x.org>, b@y.org" -> ["a@x.org", "b@y.org"]. */
+function addresses_(header) {
+  return (String(header || "").match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).map(function (a) { return a.toLowerCase(); });
+}
+
+/** A bounce, an automatic reply, or a person answering. */
+function replyKind_(from, subject) {
+  if (/^(?:postmaster|mailer-daemon|mail-daemon)@/i.test(from) || /undeliverable|delivery (?:status|failure|has failed)|returned mail|could not be delivered/i.test(subject)) return "bounce";
+  if (/automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office|自动答复|自動回覆|abwesenheit|réponse automatique|respuesta automática/i.test(subject)) return "auto";
+  return "reply";
+}
 
 /** Letters allowed today: the ramp (start + step a week, up to max), or DAILY_CAP; never over HARD_STOP. */
 function dailyCap_(p, firstSendDate, today) {

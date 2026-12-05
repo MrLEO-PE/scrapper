@@ -52,3 +52,17 @@ test("reads the target lists from the script properties", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(gs.targets_({ TARGET_COUNTRIES: " Vietnam, Thailand ,", ONLY_TARGETS: "false" }))),
     { countries: ["vietnam", "thailand"], cities: [], onlyTargets: false });
 });
+
+test("reads every address in a From/To/Cc header", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(gs.addresses_('Emily Wang <EmilyWang@Dipont.com>, hr@ais.com.sg, "Doe, J" <j.doe@school.edu.vn>'))),
+    ["emilywang@dipont.com", "hr@ais.com.sg", "j.doe@school.edu.vn"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(gs.addresses_(""))), []);
+});
+
+test("sorts answers into replies, automatic replies and bounces", () => {
+  assert.equal(gs.replyKind_("hr@iskl.edu.my", "Leo Sevin — Application: MS PE Teacher"), "reply");
+  assert.equal(gs.replyKind_("recruitment@amman.co.id", "Automatic reply: Leo Sevin - Application: Physical Education Teacher"), "auto");
+  assert.equal(gs.replyKind_("joinus@ykpaoschool.cn", "自动答复: Leo Sevin — Application: Middle School PHE Teacher"), "auto");
+  assert.equal(gs.replyKind_("postmaster@pathways.in", "Undeliverable: Leo Sevin - Application: PE Teacher"), "bounce");
+  assert.equal(gs.replyKind_("mailer-daemon@googlemail.com", "Leo Sevin - Application"), "bounce");
+});

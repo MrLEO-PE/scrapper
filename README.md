@@ -605,8 +605,13 @@ schools, any errors.
    SENDER_SECRET=the secret
    ```
 
-   then run `npm run sync-sent`. That sends `data/sent-log.jsonl` to the script's private log, and
-   copies back anyone the script wrote to. Run it again whenever you like; it never duplicates.
+   then run `npm run sync-sent`. It sends `data/sent-log.jsonl` to the script's private log, and
+   brings back **your Gmail's own history**: every application thread (subject "Leo Sevin …
+   Application"), sent by hand or by the script. Every address you wrote to is added to
+   `data/sent-log.jsonl`. Every answer goes to `data/replies.jsonl` (private: `data/` is
+   gitignored), sorted into replies, automatic replies and bounces. It prints the replies, and
+   the addresses that bounced so you can find another one for those schools. Run it whenever you
+   like; it never adds an address twice.
 9. **Run the workflow once** (Actions → *Scrape PE jobs* → *Run workflow*). Its log should say
    *"The Gmail sender took N letters."* Tomorrow at 8 am the drafts appear in Gmail.
 10. **Read the drafts.** When they read right, set `DRY_RUN` to `false`. That is the only switch
