@@ -66,3 +66,17 @@ test("sorts answers into replies, automatic replies and bounces", () => {
   assert.equal(gs.replyKind_("postmaster@pathways.in", "Undeliverable: Leo Sevin - Application: PE Teacher"), "bounce");
   assert.equal(gs.replyKind_("mailer-daemon@googlemail.com", "Leo Sevin - Application"), "bounce");
 });
+
+test("the Sender tab can only set known settings, checked", () => {
+  const bad: string[] = [];
+  const out = JSON.parse(JSON.stringify(gs.cleanSettings_({
+    TARGET_COUNTRIES: " Thailand ,, Malaysia ", TARGET_CITIES: "", ONLY_TARGETS: "false", DAILY_CAP: "15",
+    PAUSE_UNTIL: "2027-01-04", DRY_RUN: "false", QUEUE_SECRET: "x", CV_FILE_ID: "y",
+  }, bad)));
+  assert.deepEqual(out, { TARGET_COUNTRIES: "Thailand, Malaysia", TARGET_CITIES: null, ONLY_TARGETS: "false", DAILY_CAP: "15", PAUSE_UNTIL: "2027-01-04", DRY_RUN: "false" });
+  assert.deepEqual([...bad], ["QUEUE_SECRET", "CV_FILE_ID"]);
+  const bad2: string[] = [];
+  assert.deepEqual(JSON.parse(JSON.stringify(gs.cleanSettings_({ DAILY_CAP: "500", PAUSE_UNTIL: "soon", DRY_RUN: "maybe" }, bad2))), {});
+  assert.deepEqual([...bad2], ["DAILY_CAP", "PAUSE_UNTIL", "DRY_RUN"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(gs.cleanSettings_({ DAILY_CAP: "", PAUSE_UNTIL: "" }, []))), { DAILY_CAP: null, PAUSE_UNTIL: null });
+});

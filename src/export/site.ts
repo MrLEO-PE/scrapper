@@ -25,6 +25,7 @@ import { buildRecipients } from "./recipients.ts";
 import { collapseRoles } from "../match/rolekey.ts";
 import { SOURCE_LABELS } from "./fields.ts";
 import { emailTabBody, EMAIL_TAB_CSS, EMAIL_TAB_SCRIPT } from "./emailtab.ts";
+import { SENDER_TAB_BODY, SENDER_TAB_CSS, SENDER_TAB_SCRIPT } from "./sendertab.ts";
 
 /**
  * Work out `owner/repo` so the pages can link back to the Actions tab.
@@ -65,6 +66,7 @@ function buildNav(): NavItem[] {
     // Last of the ordinary tabs: the work no crawler can do for you.
     { label: "No robot school", href: "norobot.html" },
     { label: "Email", href: "email.html" },
+    { label: "Sender", href: "sender.html" },
   ];
 
   // A published page is static and cannot scrape anything itself, so the
@@ -180,6 +182,13 @@ export function buildSite(opts: SiteOptions): { dir: string; jobs: number; schoo
     nav: navFor("email.html"),
     extraCss: EMAIL_TAB_CSS,
     extraScript: EMAIL_TAB_SCRIPT,
+  });
+
+  // Steers the Gmail sender; holds nothing itself (see sendertab.ts).
+  writePage(join(dir, "sender.html"), "Gmail sender", SENDER_TAB_BODY, {
+    nav: navFor("sender.html"),
+    extraCss: SENDER_TAB_CSS,
+    extraScript: SENDER_TAB_SCRIPT,
   });
 
   writeCsv(join(dir, "pe-jobs.csv"), open, opts.fields, "job");

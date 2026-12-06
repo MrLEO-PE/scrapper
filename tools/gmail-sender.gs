@@ -18,7 +18,7 @@
  *  4. Deploy -> New deployment -> Web app, Execute as: Me, Who has access:
  *     Anyone. The URL goes into GitHub as SENDER_URL.
  *
- * OPTIONAL SCRIPT PROPERTIES
+ * OPTIONAL SCRIPT PROPERTIES (the site's Sender tab sets these for you)
  *   PAUSE_UNTIL       2027-01-04    nothing is drafted or sent before this day
  *   TARGET_COUNTRIES  Vietnam, Thailand   these first, in this order
  *   TARGET_CITIES     Hanoi, Bangkok      these first, in this order
@@ -61,6 +61,14 @@ function doPost(e) {
   var secret = props.getProperty("QUEUE_SECRET");
   if (!secret || body.secret !== secret) return json_({ ok: false, error: "wrong secret" });
 
+  // The Sender tab on the site: read the settings, or change them.
+  if (body.action === "settings") {
+    var bad = [];
+    var set = cleanSettings_(body.set || {}, bad);
+    Object.keys(set).forEach(function (k) { if (set[k] === null) props.deleteProperty(k); else props.setProperty(k, set[k]); });
+    return json_(status_(bad));
+  }
+
   if (body.action === "sync") {
     var sheet = logSheet_();
     var known = loggedEmails_(sheet, true);
@@ -73,7 +81,9 @@ function doPost(e) {
     return json_({ ok: true, sent: sentRows_(sheet), history: history_() });
   }
 
-  var letters = (body.letters || []).filter(function (l) { return l.to && l.subject && l.bodyHtml; });
+  // Only the workflow's post replaces the queue; anything else must not wipe it.
+  if (!Array.isArray(body.letters)) return json_({ ok: false, error: "unknown action" });
+  var letters = body.letters.filter(function (l) { return l.to && l.subject && l.bodyHtml; });
   var content = JSON.stringify({ received: new Date().toISOString(), letters: letters });
   var id = props.getProperty("QUEUE_FILE_ID");
   if (id) DriveApp.getFileById(id).setContent(content);
@@ -213,11 +223,47 @@ function pickLetters_(letters, done, t, room) {
   return keep.slice(0, Math.max(0, room)).map(function (k) { return k.l; });
 }
 
+/** The settings the Sender tab may change, checked: {key: value, or null to clear}. Anything else lands in `bad`. */
+function cleanSettings_(set, bad) {
+  var out = {};
+  Object.keys(set).forEach(function (k) {
+    var v = String(set[k] == null ? "" : set[k]).trim();
+    if (k === "TARGET_COUNTRIES" || k === "TARGET_CITIES") out[k] = v.split(",").map(function (s) { return s.trim(); }).filter(String).join(", ").slice(0, 1000) || null;
+    else if ((k === "ONLY_TARGETS" || k === "DRY_RUN") && (v === "true" || v === "false")) out[k] = v;
+    else if (k === "DAILY_CAP" && (v === "" || (/^\d+$/.test(v) && +v <= HARD_STOP))) out[k] = v || null;
+    else if (k === "PAUSE_UNTIL" && (v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v))) out[k] = v || null;
+    else bad.push(k);
+  });
+  return out;
+}
+
 function targets_(p) {
   var list = function (v) {
     return String(v || "").split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(String);
   };
   return { countries: list(p.TARGET_COUNTRIES), cities: list(p.TARGET_CITIES), onlyTargets: String(p.ONLY_TARGETS || "true").toLowerCase() !== "false" };
+}
+
+/** What the Sender tab shows: the settings, today's count, and the letters waiting by country and city. */
+function status_(bad) {
+  var p = PropertiesService.getScriptProperties().getProperties();
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
+  var sheet = logSheet_();
+  var cap = dailyCap_(p, p.FIRST_SEND_DATE || today, today);
+  var waiting = pickLetters_(readQueue_(p), loggedEmails_(sheet, dry), { countries: [], cities: [], onlyTargets: false }, 1e6);
+  var places = {};
+  waiting.forEach(function (l) {
+    var c = l.country || "Unknown";
+    var y = l.city || "Unknown";
+    var pl = places[c] = places[c] || { n: 0, cities: {} };
+    pl.n++;
+    pl.cities[y] = (pl.cities[y] || 0) + 1;
+  });
+  var settings = {};
+  ["TARGET_COUNTRIES", "TARGET_CITIES", "ONLY_TARGETS", "DAILY_CAP", "PAUSE_UNTIL", "DRY_RUN"].forEach(function (k) { settings[k] = p[k] || ""; });
+  return { ok: true, rejected: bad || [], settings: settings, dry: dry, cap: cap, today: countToday_(sheet, today, dry),
+    waiting: waiting.length, next: pickLetters_(waiting, {}, targets_(p), cap).length, places: places };
 }
 
 // --- storage ------------------------------------------------------------------

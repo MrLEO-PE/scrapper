@@ -619,7 +619,15 @@ schools, any errors.
 
 ### Choosing who gets written to first, and how many a day
 
-All optional, as script properties:
+Easiest from the site's **Sender** tab: paste the web-app URL and the secret
+once (that browser keeps them, the public site never does), then pick
+countries and cities from the letters waiting, set the number a day, pause,
+or switch between practice and real. It shows today's count and how many
+letters the next run will take. After changing the script's code, redeploy
+it (Deploy → Manage deployments → edit → New version) or the tab cannot
+reach the new code.
+
+The same settings, all optional, as script properties:
 
 | Property | Example | What it does |
 |---|---|---|
