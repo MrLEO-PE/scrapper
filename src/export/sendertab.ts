@@ -43,7 +43,10 @@ The settings live in your Google script, not on this public page. This browser o
 </form>`;
 
 export const SENDER_TAB_CSS = `
-  .snd-box { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+  .snd-box { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 560px; }
+  .snd-box[hidden] { display: none; }
+  .snd-box label:not(.snd-check) { align-self: stretch; }
+  .snd-box label.snd-check input { width: auto; flex: none; margin: 0; }
   .snd-box label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
   .snd-box label.snd-check { flex-direction: row; align-items: center; gap: 8px; color: var(--fg); }
   .snd-box input[type=url], .snd-box input[type=password], .snd-box input[type=number], .snd-box input[type=date], .snd-box input:not([type]) {
