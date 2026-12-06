@@ -122,6 +122,15 @@ jobs:
           ARGS="$ARGS --limit ${{ inputs.enrich_limit || '250' }}"
           node --experimental-strip-types --no-warnings src/cli.ts enrich $ARGS
 
+      # Each run reads up to 120 more schools' own sites for their mission, vision or
+      # values (src/valuescan.ts): well-paying schools first, then China, Vietnam,
+      # Malaysia, Indonesia and the other target countries. The sentences land in the
+      # facts inbox, so the next step checks each one word for word before it is used.
+      - name: Find the schools' own values
+        continue-on-error: true
+        timeout-minutes: 20
+        run: node --experimental-strip-types --no-warnings src/valuescan.ts --limit 120
+
       # Quotes from schools' own pages, dropped in data/facts-inbox/ as CSV (README:
       # "The facts inbox"). Each quote is checked against the page it cites before it
       # is used; the files and the import report then move to done/, so nothing is
@@ -228,7 +237,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f data/jobs.db data/address-book.jsonl
+          git add -f data/jobs.db data/address-book.jsonl data/values-scan.jsonl
           git add -A data/facts-inbox
 
           if git diff --staged --quiet; then
