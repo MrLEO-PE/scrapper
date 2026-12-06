@@ -47,6 +47,8 @@ function cleanSchool(h: string): string | null {
   const t = h.trim();
   // A mission or values line, quoted word for word from the school's own page (see importfacts.ts).
   if (/^states its (?:mission|values|vision) as \u201c[^\u201d]{15,140}\u201d$/.test(t)) return t;
+  // What its careers page says it looks for in teachers, quoted word for word (see importfacts.ts).
+  if (/^says on its careers page \u201c[^\u201d]{30,220}\u201d$/.test(t)) return t;
   if (/^is (?:an )?IB World School\b/i.test(t)) return "is an IB World School";
   if (/^was (?:founded|established) in (?:18|19|20)\d{2}$/.test(t)) return t;
   if (t.length > 100 || JOINER.test(t) || /[.!?]\s/.test(t) || /\b(?:we|our|us|I)\b/.test(t)) return null;

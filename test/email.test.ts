@@ -243,3 +243,10 @@ test("a past advert's duty that names a course I do not teach is not quoted", as
   assert.doesNotMatch(d.body, /A-Level/);
   assert.notEqual(d.hookKind, "advert");
 });
+
+test("a careers-page line is quoted back as the school's own words", async () => {
+  const { speculativeEmail } = await import("../src/export/email.ts");
+  const d = speculativeEmail({ school: "Test School", schoolHook: "says on its careers page “We are always looking for educators who will be good role models for all our students”" });
+  assert.match(d.body, /Your careers page says: “We are always looking for educators who will be good role models for all our students”\. /);
+  assert.equal(d.hookKind, "seeks");
+});

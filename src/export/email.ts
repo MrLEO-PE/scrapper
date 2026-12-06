@@ -89,7 +89,7 @@ export interface DraftEmail {
   /** Things to check before sending. Never part of the body. */
   flags: string[];
   /** What the school-specific line rests on: a duty quoted from its advert, a value it states, a PE fact, another fact, or none. */
-  hookKind?: "advert" | "value" | "pe" | "school" | null;
+  hookKind?: "advert" | "value" | "seeks" | "pe" | "school" | null;
 }
 
 let cached: Profile | null = null;
@@ -302,12 +302,16 @@ export function buildLetter(i: LetterInputs): DraftEmail {
   // A value the school states itself leads, ahead of a facility or an age: it is the reason to want this school.
   const value = schoolHook ? /^states its (mission|values|vision) as (.+)$/.exec(schoolHook) : null;
   const valueLine = !group && value ? `I was drawn to your ${value[1]}: ${value[2]}.` : null;
+  // What the school's careers page says it looks for in teachers, quoted.
+  const seeks = !group && schoolHook ? /^says on its careers page (.+)$/.exec(schoolHook) : null;
   const hook = group
     ? null
     : duty
       ? `One line in your ${role ? "" : "recent PE "}advert stood out: "${duty.sentence}." ${profile.adBridges[duty.key]}`
       : valueLine
         ? `${valueLine} ${themeOf(schoolHook!) ? bridgeFor(schoolHook!) : profile.valueBridge ?? profile.bridge}`
+      : seeks
+        ? `Your careers page says: ${seeks[1]}. ${bridgeFor(schoolHook!)}`
       : peHook
         ? `I noticed ${peHook.replace(/^competing in /, "your teams compete in ")}. ${(/^(?:competing in|your sports programme)\b/.test(peHook) && profile.adBridges.events) || bridgeFor(peHook)}`
         : schoolHook
@@ -350,7 +354,7 @@ export function buildLetter(i: LetterInputs): DraftEmail {
     ...(profile.title ? [profile.title] : []),
   ].join("\n");
 
-  const hookKind = group ? null : duty ? "advert" : valueLine ? "value" : peHook ? "pe" : schoolHook ? "school" : null;
+  const hookKind = group ? null : duty ? "advert" : valueLine ? "value" : seeks ? "seeks" : peHook ? "pe" : schoolHook ? "school" : null;
   return { body: plainOf(marked), marked, subject, missing: [], flags, hookKind };
 }
 // ---- the three kinds of letter -------------------------------------------

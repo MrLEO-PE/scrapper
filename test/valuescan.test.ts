@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { goodQuote, paysWell, scanOrder, valueAfterHeading } from "../src/valuescan.ts";
+import { goodQuote, paysWell, scanOrder, seeksLine, valueAfterHeading } from "../src/valuescan.ts";
 
 test("takes the sentence after a Mission / Vision / Values heading", () => {
   assert.deepEqual(valueAfterHeading("Home About Our Vision To inspire young minds to seek purpose and shape the future. Our Staff"),
@@ -51,4 +51,15 @@ test("a value label or a heading run into its sentence is not a quote", () => {
     "First Choice of Global Migrating Families across the world", "Discover the core principles that guide our community", "Beacon is home to 550 students from K-12 and over 50 faculty"]) assert.equal(goodQuote(q), false, q);
   for (const q of ["Equipping students to walk with Jesus and impact the world", "A caring international community dedicated to student success",
     "to inspire a passion for learning that enables all to reach their potential", "Hillview is a vibrant, family orientated community"]) assert.equal(goodQuote(q), true, q);
+});
+
+test("takes what a careers page says the school looks for in teachers, in its own whole sentence", () => {
+  assert.equal(seeksLine("Careers. We are always looking for educators who will be good role models for all our students. Apply now."),
+    "We are always looking for educators who will be good role models for all our students");
+  assert.equal(seeksLine("At Hillside School, we seek teachers who are reflective, collaborative and caring."), "At Hillside School, we seek teachers who are reflective, collaborative and caring");
+  // A heading run in, a line to "you", English teaching, or no teachers named: nothing.
+  assert.equal(seeksLine("Experienced Teachers We look for licensed educators who bring strong experience."), null);
+  assert.equal(seeksLine("We are looking for teachers like you to join our growing team."), null);
+  assert.equal(seeksLine("We are continually looking for TEFL teachers who share our passion for learning."), null);
+  assert.equal(seeksLine("We look for ways to make every school day joyful and safe."), null);
 });

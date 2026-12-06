@@ -123,7 +123,8 @@ jobs:
           node --experimental-strip-types --no-warnings src/cli.ts enrich $ARGS
 
       # Each run reads up to 120 more schools' own sites for their mission, vision or
-      # values (src/valuescan.ts): well-paying schools first, then China, Vietnam,
+      # values, or failing those what their careers page says they look for in teachers
+      # (src/valuescan.ts): well-paying schools first, then China, Vietnam,
       # Malaysia, Indonesia and the other target countries. The sentences land in the
       # facts inbox, so the next step checks each one word for word before it is used.
       - name: Find the schools' own values

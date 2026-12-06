@@ -29,3 +29,7 @@ test("a letter waiting for your line gets the gap after its opening paragraph", 
   assert.equal(toWriteReason(r({ hookKind: "school", schoolFact: "is accredited by WASC" })), "no line about this school yet");
   assert.equal(toWriteReason(r({ hookKind: "value", schoolFact: "states its mission as “To inspire”" })), null);
 });
+
+test("what the careers page says the school looks for counts as a reason, like a stated value", () => {
+  assert.equal(notReadyReason(r({ hookKind: "seeks", schoolFact: "says on its careers page “We look for educators who care”" })), null);
+});

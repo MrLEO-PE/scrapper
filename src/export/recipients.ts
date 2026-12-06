@@ -56,7 +56,7 @@ export interface Recipient {
   contactName: string | null;
   factQuality: FactQuality;
   /** What the letter's school-specific line rests on (see DraftEmail.hookKind); null for a shared inbox or no line. */
-  hookKind: "advert" | "value" | "pe" | "school" | null;
+  hookKind: "advert" | "value" | "seeks" | "pe" | "school" | null;
   subject: string;
   body: string;
   /** The same letter with ** around the words that are bold, for the formatted copy. */

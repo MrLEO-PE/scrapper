@@ -144,6 +144,23 @@ export async function importFacts(files: string[], apply: boolean): Promise<void
       log.plain(`  ${s.name}  ${vhook}`);
       continue;
     }
+    if (r.type === "seeks") {
+      // What the school's careers page says it looks for in teachers, word for word. A value line outranks it.
+      const quote = r.quote.trim().replace(/[.\s]+$/, "");
+      const words = quote.split(/\s+/).length;
+      if (/[㐀-鿿À-ÿ]/.test(quote) || /\.\.\.|…|[“”"]/.test(quote) || quote.length < 30 || quote.length > 220 || words < 6 || words > 30) { note("review", "", "careers line not English, cut off or too long/short"); continue; }
+      if (s.school_hook?.startsWith("states its")) { note("skipped", "", "school already has a value line"); continue; }
+      const shook = `says on its careers page “${quote}”`;
+      if (!(await onPage(r.url, quote))) { note("rejected", shook, "quote not found on the cited page"); continue; }
+      if (apply) {
+        const prov = { ...(s.provenance_json ? JSON.parse(s.provenance_json) : {}), schoolHook: { confidence: 0.9, source: `school's careers page, ${r.url}` } };
+        override.run(shook, JSON.stringify(prov), r.key);
+      }
+      done.add(r.key);
+      note(apply ? "imported" : "would-import", shook, "");
+      log.plain(`  ${s.name}  ${shook}`);
+      continue;
+    }
     if (r.type === "pe") { note("review", "", "PE fact: not auto-imported, read it yourself"); continue; }
     if (s.school_hook) { note("skipped", "", "school already has a fact"); continue; }
     if (done.has(r.key)) { note("skipped", "", "second fact for the same school"); continue; }
