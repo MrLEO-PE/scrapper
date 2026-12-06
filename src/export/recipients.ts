@@ -149,6 +149,15 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
     openJobs.set(j.school_key, [...(openJobs.get(j.school_key) ?? []), { title: j.title, url: j.url, deadline: j.deadline_at, description: j.description ?? "" }]);
   }
 
+  // Recent PE adverts now closed (18 months), newest first: what the school asked of a PE teacher, in its words.
+  const pastAdverts = new Map<string, { title: string; description: string; at: number }[]>();
+  for (const j of queryJobs({ peOnly: true, status: "any" })) {
+    const at = Date.parse(j.posted_at ?? j.first_seen_at ?? "");
+    if (!j.school_key || j.status === "open" || !j.description || !(Date.now() - at < 540 * 86_400_000)) continue;
+    pastAdverts.set(j.school_key, [...(pastAdverts.get(j.school_key) ?? []), { title: j.title, description: j.description, at }]);
+  }
+  for (const list of pastAdverts.values()) list.sort((a, b) => b.at - a.at);
+
   const recipients: Recipient[] = [];
   for (const [email, { tier, schools }] of groups) {
     const rank = schools.reduce<number | null>(
@@ -251,7 +260,9 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
     const job = (openJobs.get(s.school_key) ?? []).find((j) => !NOT_MY_POST.test(j.title) && pickDuty(j.description));
     // A bilingual title ("PE Teacher 体育老师") keeps its English half in an English letter.
     const role = job?.title.replace(/[㐀-鿿]+/g, " ").replace(/\s+/g, " ").trim();
-    const draft = job && role ? draftEmail({ ...facts, role, advertText: job.description }) : speculativeEmail(facts);
+    // No open post: a duty from the school's recent PE advert, quoted in a speculative letter.
+    const past = (pastAdverts.get(s.school_key) ?? []).find((j) => !NOT_MY_POST.test(j.title) && pickDuty(j.description));
+    const draft = job && role ? draftEmail({ ...facts, role, advertText: job.description }) : speculativeEmail({ ...facts, pastAdvertText: past?.description ?? null });
 
     recipients.push({
       ...base,

@@ -200,6 +200,8 @@ export interface LetterInputs {
   curriculum?: string[] | null;
   /** The advert, for requirement gaps and start dates. */
   advertText?: string | null;
+  /** A speculative letter: the school's recent PE advert, now closed, only to quote one duty from it. */
+  pastAdvertText?: string | null;
 }
 
 function listed(items: string[]): string {
@@ -289,7 +291,10 @@ export function buildLetter(i: LetterInputs): DraftEmail {
    * Failing that, no hook, and the flags say so. A group inbox has no single school to say a
    * fact about, so it gets none.
    */
-  const duty = !group && role ? pickDuty(advert) : null;
+  // A closed advert still says, in the school's words, what it wants from a PE teacher; it is quoted, never applied to.
+  const pastDuty = !group && !role && i.pastAdvertText ? pickDuty(i.pastAdvertText) : null;
+  // Answering a duty that names a course I do not teach ("A-Level/BTEC") would claim it; no flag would catch that here.
+  const duty = group ? null : role ? pickDuty(advert) : pastDuty && !assessFit(pastDuty.sentence, profile.qualifications ?? []).gaps.length ? pastDuty : null;
   const bridgeFor = (fact: string): string => {
     const theme = themeOf(fact);
     return (theme && profile.bridges?.[theme]) || profile.bridge;
@@ -300,7 +305,7 @@ export function buildLetter(i: LetterInputs): DraftEmail {
   const hook = group
     ? null
     : duty
-      ? `One line in your advert stood out: "${duty.sentence}." ${profile.adBridges[duty.key]}`
+      ? `One line in your ${role ? "" : "recent PE "}advert stood out: "${duty.sentence}." ${profile.adBridges[duty.key]}`
       : valueLine
         ? `${valueLine} ${themeOf(schoolHook!) ? bridgeFor(schoolHook!) : profile.valueBridge ?? profile.bridge}`
       : peHook
@@ -387,6 +392,8 @@ export interface SpeculativeInputs {
   accreditation?: string | null;
   curriculum?: string[] | null;
   studentCount?: number | null;
+  /** The school's recent PE advert, now closed: one duty is quoted from it. */
+  pastAdvertText?: string | null;
 }
 
 /** A letter to a school that is not advertising. */
@@ -399,6 +406,7 @@ export function speculativeEmail(i: SpeculativeInputs): DraftEmail {
     schoolHook: i.schoolHook,
     peHook: i.peHook,
     curriculum: i.curriculum,
+    pastAdvertText: i.pastAdvertText,
   });
 }
 

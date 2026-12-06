@@ -228,3 +228,18 @@ test("a league the school's teams play in reads as a sentence, answered with my 
   assert.doesNotMatch(n.body, /Academic Games/);
   assert.equal(n.hookKind, null);
 });
+
+test("a speculative letter can quote one duty from the school's recent PE advert, without applying to it", async () => {
+  const { speculativeEmail } = await import("../src/export/email.ts");
+  const d = speculativeEmail({ school: "Test School", pastAdvertText: "Responsibilities:\n- Assess and monitor student progress, providing constructive feedback\n- Salary is competitive" });
+  assert.match(d.body, /One line in your recent PE advert stood out: "Assess and monitor student progress, providing constructive feedback\."/);
+  assert.match(d.subject, /Application: PE Teacher/);
+  assert.equal(d.hookKind, "advert");
+});
+
+test("a past advert's duty that names a course I do not teach is not quoted", async () => {
+  const { speculativeEmail } = await import("../src/export/email.ts");
+  const d = speculativeEmail({ school: "Test School", pastAdvertText: "Duties:\n- Lead the planning, delivery, and review of the academic PE curriculum (KS3, IGCSE, A-Level/BTEC)." });
+  assert.doesNotMatch(d.body, /A-Level/);
+  assert.notEqual(d.hookKind, "advert");
+});
