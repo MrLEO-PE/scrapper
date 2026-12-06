@@ -69,7 +69,9 @@ The settings live in your Google script, not on this public page. This browser o
   <h2 class="nr-h">Letters</h2>
   <p class="nr-note">The ready letters in your places, in the order they go. Tick the ones to send, open one to read or rewrite it.
   Your version replaces the generated one and is kept in your Google Drive, never on this site.</p>
-  <p class="snd-actions"><button type="button" class="nr-btn" id="snd-load">Refresh the list</button> <span id="snd-lcount" class="snd-meta"></span></p>
+  <p class="snd-actions"><button type="button" class="nr-btn" id="snd-load">Refresh the list</button>
+    <select id="snd-show" aria-label="Which letters to show"><option value="all">All letters</option><option value="ready">Ready to go</option><option value="write">Waiting for your line</option></select>
+    <span id="snd-lcount" class="snd-meta"></span></p>
   <ol id="snd-letters" class="snd-letters"></ol>
 </section>`;
 }
@@ -129,6 +131,8 @@ export const SENDER_TAB_SCRIPT = `
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(text, onclick) { var b = el("button", "nr-btn", text); b.type = "button"; b.onclick = onclick; return b; }
   function readyIn(c) { return ready[c] ? ready[c].n : 0; }
+  function writeIn(c) { return ready[c] ? ready[c].w || 0 : 0; }
+  function counts(c) { return (readyIn(c) ? "  ·  " + readyIn(c) + " ready" : "") + (writeIn(c) ? "  ·  " + writeIn(c) + " to write" : ""); }
 
   function renderAdd() {
     var sel = $("snd-add");
@@ -136,7 +140,7 @@ export const SENDER_TAB_SCRIPT = `
     sel.appendChild(el("option", "", "Choose a country…")).value = "";
     NAMES.forEach(function (c) {
       if (chosen.some(function (x) { return x.name === c; })) return;
-      var o = el("option", "", c + "  ·  " + schools(c) + " schools" + (readyIn(c) ? "  ·  " + readyIn(c) + " letters ready" : ""));
+      var o = el("option", "", c + "  ·  " + schools(c) + " schools" + counts(c));
       o.value = c;
       sel.appendChild(o);
     });
@@ -150,7 +154,7 @@ export const SENDER_TAB_SCRIPT = `
       var head = el("div", "snd-chead");
       head.appendChild(el("b", "", x.name));
       var meta = el("span", "snd-meta", schools(x.name) + " schools");
-      if (readyIn(x.name)) meta.appendChild(el("span", "snd-ready", "  ·  " + readyIn(x.name) + " letters ready"));
+      if (counts(x.name)) meta.appendChild(el("span", "snd-ready", counts(x.name)));
       head.appendChild(meta);
       if (i > 0) head.appendChild(btn("↑ Up", function () { chosen.splice(i - 1, 0, chosen.splice(i, 1)[0]); render(); }));
       head.appendChild(btn("Remove", function () { chosen.splice(i, 1); render(); }));
@@ -176,7 +180,8 @@ export const SENDER_TAB_SCRIPT = `
           lab.appendChild(box);
           var r = ready[x.name] && ready[x.name].cities[pair[0]];
           lab.appendChild(document.createTextNode(pair[0] + " · " + pair[1]));
-          if (r) lab.appendChild(el("span", "snd-ready", " · " + r + " ready"));
+          var w = ready[x.name] && ready[x.name].wcities && ready[x.name].wcities[pair[0]];
+          if (r || w) lab.appendChild(el("span", "snd-ready", (r ? " · " + r + " ready" : "") + (w ? " · " + w + " to write" : "")));
           grid.appendChild(lab);
         });
         bar.appendChild(btn("All", function () { x.off = {}; boxes.forEach(function (b) { b.checked = true; }); recount(); }));
@@ -241,27 +246,43 @@ export const SENDER_TAB_SCRIPT = `
     $("snd-lcount").textContent = "Loading…";
     post({ action: "letters" }).then(function (s) { letters = s.letters; renderLetters(); }).catch(fail);
   }
+  // A letter waiting for your line can go only once your saved text has the gap filled (the script checks it too).
+  var GAP = "[YOUR LINE";
+  function written(l) { return !l.needsYou || !!(l.edit && l.edit.bodyText && l.edit.bodyText.indexOf(GAP) < 0); }
   function countLetters() {
-    var t = letters.filter(function (l) { return l.edit && l.edit.ok; }).length;
-    $("snd-lcount").textContent = letters.length + " letters in your places · " + t + " ticked to send";
+    var t = letters.filter(function (l) { return l.edit && l.edit.ok && written(l); }).length;
+    var w = letters.filter(function (l) { return !written(l); }).length;
+    $("snd-lcount").textContent = (letters.length - w) + " ready to go · " + w + " waiting for your line · " + t + " ticked to send";
+  }
+  function filterLetters() {
+    var show = $("snd-show").value;
+    Array.prototype.forEach.call($("snd-letters").children, function (li, i) {
+      var l = letters[i];
+      li.hidden = !!l && ((show === "ready" && !written(l)) || (show === "write" && written(l)));
+    });
   }
   function renderLetters() {
     var ol = $("snd-letters");
     ol.textContent = "";
     $("snd-letters-box").hidden = false;
     letters.forEach(function (l) {
-      var li = el("li", l.edit && l.edit.ok ? "ticked" : "");
+      var li = el("li", l.edit && l.edit.ok && written(l) ? "ticked" : "");
       var head = el("label", "snd-check");
       var tick = el("input");
       tick.type = "checkbox";
-      tick.checked = !!(l.edit && l.edit.ok);
+      tick.checked = !!(l.edit && l.edit.ok && written(l));
       head.appendChild(tick);
       head.appendChild(el("b", "", l.school || l.to));
       head.appendChild(el("span", "snd-meta", [l.city, l.country].filter(Boolean).join(", ") + " · " + l.to));
-      var badge = el("span", "snd-badge", "your version");
-      badge.hidden = !(l.edit && (l.edit.subject || l.edit.bodyText));
+      var badge = el("span", "snd-badge");
+      var setBadge = function () {
+        badge.textContent = written(l) ? "your version" : "write your line";
+        badge.hidden = written(l) && !(l.edit && (l.edit.subject || l.edit.bodyText));
+      };
+      setBadge();
       head.appendChild(badge);
       li.appendChild(head);
+      if (l.needsYou) li.appendChild(el("p", "nr-note", "Why: " + l.why + ". Replace the [YOUR LINE …] gap with one true sentence about this school, save, then tick."));
 
       var more = el("details");
       more.appendChild(el("summary", "", "Read or rewrite"));
@@ -283,14 +304,26 @@ export const SENDER_TAB_SCRIPT = `
         post(payload).then(function (s) { l.edit = s.edit; done(); note.textContent = "Saved."; countLetters(); }).catch(function (e) { note.textContent = "Not saved: " + e.message; });
       };
       tick.onchange = function () {
-        save({ ok: tick.checked }, function () { li.className = tick.checked ? "ticked" : ""; });
+        if (tick.checked && !written(l)) {
+          tick.checked = false;
+          more.open = true;
+          note.textContent = "Write your line in place of the [YOUR LINE …] gap and save first.";
+          return;
+        }
+        save({ ok: tick.checked }, function () { li.className = tick.checked ? "ticked" : ""; countLetters(); });
       };
       bar.appendChild(btn("Save my version", function () {
-        save({ ok: tick.checked, subject: subj.value === l.subject ? "" : subj.value, bodyText: body.value === l.bodyText ? "" : body.value },
-          function () { badge.hidden = !(l.edit && (l.edit.subject || l.edit.bodyText)); });
+        var gapLeft = l.needsYou && body.value.indexOf(GAP) >= 0;
+        // A letter waiting for your line is always saved as your text, so the sender can check the gap is gone.
+        save({ ok: tick.checked && !gapLeft, subject: subj.value === l.subject ? "" : subj.value, bodyText: !l.needsYou && body.value === l.bodyText ? "" : body.value },
+          function () {
+            setBadge();
+            if (gapLeft) { tick.checked = false; li.className = ""; }
+            setTimeout(function () { if (gapLeft) note.textContent = "Saved, but the [YOUR LINE …] gap is still there: it will not be sent until you replace it."; }, 0);
+          });
       }));
       bar.appendChild(btn("Back to the generated letter", function () {
-        save({ subject: "", bodyText: "" }, function () { subj.value = l.subject; body.value = l.bodyText; badge.hidden = true; });
+        save({ ok: false, subject: "", bodyText: "" }, function () { subj.value = l.subject; body.value = l.bodyText; tick.checked = false; li.className = ""; setBadge(); });
       }));
       bar.appendChild(note);
       more.appendChild(subjLab);
@@ -299,8 +332,9 @@ export const SENDER_TAB_SCRIPT = `
       li.appendChild(more);
       ol.appendChild(li);
     });
-    if (!letters.length) ol.appendChild(el("li", "", "No ready letter in your places yet. Add places above, or wait for the next scrape."));
+    if (!letters.length) ol.appendChild(el("li", "", "No letter in your places yet. Add places above, or wait for the next scrape."));
     countLetters();
+    filterLetters();
   }
 
   function show(s) {
@@ -320,7 +354,7 @@ export const SENDER_TAB_SCRIPT = `
     state.className = "snd-state" + (s.dry ? "" : " real");
     state.textContent = (s.dry ? "Practice mode: drafts only." : "REAL mode: emails are sent.") +
       (st.PAUSE_UNTIL ? " Paused until " + st.PAUSE_UNTIL + "." : "") +
-      " Today " + s.today + " of " + s.cap + ". Next run: " + s.next + " letters, out of " + s.waiting + " ready" +
+      " Today " + s.today + " of " + s.cap + ". Next run: " + s.next + " letters, out of " + s.waiting + " ready and " + (s.toWrite || 0) + " waiting for your line" +
       (st.TICK_TO_SEND !== "false" ? " (" + s.ticked + " ticked)." : ".");
   }
 
@@ -351,6 +385,7 @@ export const SENDER_TAB_SCRIPT = `
     });
   };
   $("snd-load").onclick = loadLetters;
+  $("snd-show").onchange = filterLetters;
   $("snd-forget").onclick = function () {
     try { localStorage.removeItem(KEY); } catch (err) { /* nothing stored */ }
     conn = {};

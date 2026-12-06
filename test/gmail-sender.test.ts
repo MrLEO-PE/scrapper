@@ -112,3 +112,20 @@ test("an edit is checked, and clearing your text brings the generated letter bac
   gs.editOne_(edits, { to: "hr@school.org", ok: false });
   assert.equal("hr@school.org" in edits, false);
 });
+
+test("a letter waiting for your line goes only once you ticked it and saved it with the gap filled", () => {
+  const gap = "Dear team,\n\n[YOUR LINE: one sentence on why this school.]\n\nRegards";
+  const toWrite = [1, 2, 3, 4].map((i) => ({ to: `w${i}@x.org`, subject: "S", bodyText: gap, country: "China", city: "Beijing" }));
+  const edits = {
+    "w1@x.org": { ok: true, bodyText: "Dear team,\n\nYour rowing club drew me.\n\nRegards" },
+    "w2@x.org": { ok: true, bodyText: gap },
+    "w3@x.org": { ok: false, bodyText: "Dear team,\n\nFilled.\n\nRegards" },
+    "w4@x.org": { ok: true },
+  };
+  const out = JSON.parse(JSON.stringify(gs.ownLetters_(toWrite, edits)));
+  assert.deepEqual(out.map((l: any) => l.to), ["w1@x.org"]);
+  assert.match(out[0].bodyHtml, /<p>Your rowing club drew me.<\/p>/);
+  // The shape for ranking in the tab carries a body that is never sent.
+  assert.equal(gs.pickable_(toWrite)[0].bodyHtml, "-");
+  assert.equal(gs.pickable_(toWrite)[0].needsYou, true);
+});

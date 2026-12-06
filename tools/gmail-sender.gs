@@ -107,7 +107,9 @@ function doPost(e) {
   // Only the workflow's post replaces the queue; anything else must not wipe it.
   if (!Array.isArray(body.letters)) return json_({ ok: false, error: "unknown action" });
   var letters = body.letters.filter(function (l) { return l.to && l.subject && l.bodyHtml; });
-  var content = JSON.stringify({ received: new Date().toISOString(), letters: letters });
+  // Letters waiting for your line: shown in the tab, sent only once you wrote it (ownLetters_).
+  var toWrite = (body.toWrite || []).filter(function (l) { return l.to && l.subject && l.bodyText; });
+  var content = JSON.stringify({ received: new Date().toISOString(), letters: letters, toWrite: toWrite });
   var id = props.getProperty("QUEUE_FILE_ID");
   if (id) DriveApp.getFileById(id).setContent(content);
   else props.setProperty("QUEUE_FILE_ID", DriveApp.createFile(QUEUE_NAME, content, MimeType.PLAIN_TEXT).getId());
@@ -128,7 +130,9 @@ function sendDaily() {
   var done = loggedEmails_(sheet, dry);
   var room = dailyCap_(p, p.FIRST_SEND_DATE || today, today) - countToday_(sheet, today, dry);
   if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
-  var letters = pickLetters_(applyEdits_(readQueue_(p), readEdits_(p), tickOnly_(p)), done, targets_(p), Math.max(0, room));
+  var edits = readEdits_(p);
+  var queue = readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits));
+  var letters = pickLetters_(applyEdits_(queue, edits, tickOnly_(p)), done, targets_(p), Math.max(0, room));
 
   var cv = null;
   try { cv = p.CV_FILE_ID ? DriveApp.getFileById(p.CV_FILE_ID).getBlob() : null; } catch (err) { cv = null; }
@@ -280,6 +284,25 @@ function applyEdits_(letters, edits, tickOnly) {
   return out;
 }
 
+/**
+ * The letters waiting for your line that you wrote: ticked, saved in your own words, and the
+ * [YOUR LINE …] gap gone. Anything less stays unsent, whatever TICK_TO_SEND says.
+ */
+function ownLetters_(toWrite, edits) {
+  var out = [];
+  toWrite.forEach(function (l) {
+    var e = edits[String(l.to || "").toLowerCase()];
+    if (!e || !e.ok || !e.bodyText || e.bodyText.indexOf("[YOUR LINE") >= 0) return;
+    var c = {};
+    Object.keys(l).forEach(function (k) { c[k] = l[k]; });
+    c.bodyText = e.bodyText;
+    c.bodyHtml = textToHtml_(e.bodyText);
+    if (e.subject) c.subject = e.subject;
+    out.push(c);
+  });
+  return out;
+}
+
 /** One tick or edit from the tab, checked. An empty text clears yours and brings the generated one back. */
 function editOne_(edits, body) {
   var to = String(body.to || "").trim().toLowerCase();
@@ -319,31 +342,52 @@ function status_(bad) {
   var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
   var sheet = logSheet_();
   var cap = dailyCap_(p, p.FIRST_SEND_DATE || today, today);
-  var waiting = pickLetters_(readQueue_(p), loggedEmails_(sheet, dry), { countries: [], cities: [], onlyTargets: false }, 1e6);
+  var done = loggedEmails_(sheet, dry);
+  var edits = readEdits_(p);
+  var everywhere = { countries: [], cities: [], onlyTargets: false };
+  var waiting = pickLetters_(readQueue_(p), done, everywhere, 1e6);
+  var toWrite = pickLetters_(pickable_(readQueue_(p, "toWrite")), done, everywhere, 1e6);
   var places = {};
-  waiting.forEach(function (l) {
+  var count = function (l, k) {
     var c = l.country || "Unknown";
     var y = l.city || "Unknown";
-    var pl = places[c] = places[c] || { n: 0, cities: {} };
-    pl.n++;
-    pl.cities[y] = (pl.cities[y] || 0) + 1;
-  });
+    var pl = places[c] = places[c] || { n: 0, w: 0, cities: {}, wcities: {} };
+    pl[k]++;
+    var by = k === "n" ? pl.cities : pl.wcities;
+    by[y] = (by[y] || 0) + 1;
+  };
+  waiting.forEach(function (l) { count(l, "n"); });
+  toWrite.forEach(function (l) { count(l, "w"); });
+  // What can go: the ready letters and the ones you wrote yourself.
+  var sendable = pickLetters_(readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits)), done, everywhere, 1e6);
   var settings = {};
   ["TARGET_COUNTRIES", "TARGET_CITIES", "ONLY_TARGETS", "DAILY_CAP", "PAUSE_UNTIL", "DRY_RUN", "TICK_TO_SEND"].forEach(function (k) { settings[k] = p[k] || ""; });
   return { ok: true, rejected: bad || [], settings: settings, dry: dry, cap: cap, today: countToday_(sheet, today, dry),
-    waiting: waiting.length, next: pickLetters_(applyEdits_(waiting, readEdits_(p), tickOnly_(p)), {}, targets_(p), cap).length,
-    ticked: applyEdits_(waiting, readEdits_(p), true).length, places: places };
+    waiting: waiting.length, toWrite: toWrite.length, next: pickLetters_(applyEdits_(sendable, edits, tickOnly_(p)), {}, targets_(p), cap).length,
+    ticked: applyEdits_(sendable, edits, true).length, places: places };
 }
 
-/** The ready letters in your places, in the order they would go, with your tick and edit beside each. */
+/** The letters in your places, in the order they would go: ready ones and ones waiting for your line, with your tick and edit. */
 function lettersFor_() {
   var p = PropertiesService.getScriptProperties().getProperties();
   var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
   var edits = readEdits_(p);
-  var list = pickLetters_(readQueue_(p), loggedEmails_(logSheet_(), dry), targets_(p), 300);
+  var list = pickLetters_(readQueue_(p).concat(pickable_(readQueue_(p, "toWrite"))), loggedEmails_(logSheet_(), dry), targets_(p), 400);
   return { ok: true, letters: list.map(function (l) {
-    return { to: l.to, school: l.school || "", country: l.country || "", city: l.city || "", subject: l.subject, bodyText: l.bodyText || "", edit: edits[String(l.to).toLowerCase()] || null };
+    return { to: l.to, school: l.school || "", country: l.country || "", city: l.city || "", subject: l.subject, bodyText: l.bodyText || "",
+      needsYou: !!l.needsYou, why: l.why || "", edit: edits[String(l.to).toLowerCase()] || null };
   }) };
+}
+
+/** Letters waiting for your line, shaped so pickLetters_ ranks them; the "-" body is never sent (ownLetters_ sends your text). */
+function pickable_(toWrite) {
+  return toWrite.map(function (l) {
+    var c = {};
+    Object.keys(l).forEach(function (k) { c[k] = l[k]; });
+    c.bodyHtml = "-";
+    c.needsYou = true;
+    return c;
+  });
 }
 
 // --- storage ------------------------------------------------------------------
@@ -395,9 +439,10 @@ function writeEdits_(edits) {
   else props.setProperty("EDITS_FILE_ID", DriveApp.createFile(EDITS_NAME, JSON.stringify(edits), MimeType.PLAIN_TEXT).getId());
 }
 
-function readQueue_(p) {
+/** The ready letters, or with part "toWrite" the ones waiting for your line. */
+function readQueue_(p, part) {
   if (!p.QUEUE_FILE_ID) return [];
-  return JSON.parse(DriveApp.getFileById(p.QUEUE_FILE_ID).getBlob().getDataAsString()).letters || [];
+  return JSON.parse(DriveApp.getFileById(p.QUEUE_FILE_ID).getBlob().getDataAsString())[part || "letters"] || [];
 }
 
 function summary_(p, dry, note, lines, errors) {

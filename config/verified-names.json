@@ -241,6 +241,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://bloomingdale.edu.in/about"
     },
+    "bona-sonority-school-nanjing|china": {
+      "name": "Dr Marc Coleman",
+      "verifiedOn": "2026-12-06",
+      "source": "https://bssn.cn/?about_8%2F"
+    },
     "branksome-hall-asia|south-korea": {
       "name": "Claire Berger",
       "verifiedOn": "2026-10-28",
@@ -430,6 +435,11 @@
       "name": "Peter Welch",
       "verifiedOn": "2026-10-28",
       "source": "https://cis.edu.ph/explore/welcome/"
+    },
+    "changchun-american-international-school|china": {
+      "name": "Dr Ildiko Murray",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.caischina.org/about/leadership"
     },
     "charis-international-school|malaysia": {
       "name": "Dr. Debra Sim",
@@ -671,6 +681,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.dbs.edu.hk/index.php?s=dbs&m=profile"
     },
+    "dipont-kcs-chengdu|china": {
+      "name": "Vanessa Chen",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.kcschengdu.cn/en/academic-leadership-team/"
+    },
     "dubai-english-speaking-school-academic-city|united-arab-emirates": {
       "name": "Sam Bowen",
       "verifiedOn": "2026-10-28",
@@ -906,6 +921,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.harrowzhuhai.cn"
     },
+    "harrow-lide-school-nanning|china": {
+      "name": "Joanne Dunphy",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.harrownanning.cn/en/the-school/school-senior-leadership-team/"
+    },
     "havil-international-school|malaysia": {
       "name": "Priscilla Koh",
       "verifiedOn": "2026-10-28",
@@ -915,6 +935,11 @@
       "name": "Alia Hamadani",
       "verifiedOn": "2026-10-28",
       "source": "http://hayatschool.com/qatar/qatarmain.htm"
+    },
+    "hd-beijing-school|china": {
+      "name": "Benjamin Lee",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.hdschools.org/en/beijing/about/welcome"
     },
     "heathfield-international-school|thailand": {
       "name": "Joseph Pine",
@@ -1040,6 +1065,11 @@
       "name": "Mr. Stuart Hill",
       "verifiedOn": "2026-10-28",
       "source": "https://isph.edu.vn/about-us/welcome-from-the-principal/"
+    },
+    "international-school-qingdao|china": {
+      "name": "Gabe Lee",
+      "verifiedOn": "2026-12-06",
+      "source": "https://isqchina.com/about/staff"
     },
     "international-school-sacred-heart|japan": {
       "name": "Sr Anne Wachter",
@@ -1516,6 +1546,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://ptis.ac.th/welcome-from-head-of-school/"
     },
+    "qingdao-no-1-international-school-shandong-province|china": {
+      "name": "Dr Brian Brumsickle",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.qiss.org.cn/community/governance/"
+    },
     "queen-elizabeth-s-school-dubai-sports-city|united-arab-emirates": {
       "name": "Mr Dan Clark",
       "verifiedOn": "2026-10-28",
@@ -1951,6 +1986,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://tokyo.ymca.or.jp/tyis/about_welcome.html"
     },
+    "tsinglan-school|china": {
+      "name": "Wenping Li",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.tsinglan.cn/en/about/list/56"
+    },
     "tunku-putra-help-school|malaysia": {
       "name": "Ms Shirley Harrison",
       "verifiedOn": "2026-10-28",
@@ -2076,15 +2116,45 @@
       "verifiedOn": "2026-10-28",
       "source": "https://woodford.school.nz"
     },
+    "wuhan-yangtze-international-school|china": {
+      "name": "Dr Christopher Rehm",
+      "verifiedOn": "2026-12-06",
+      "source": "https://wyischina.com/about/staff"
+    },
     "wycombe-abbey-school-hangzhou|china": {
       "name": "Dr Simon Probert",
       "verifiedOn": "2026-10-28",
       "source": "https://waishz.com/en/"
     },
+    "wycombe-abbey-school-nanjing|china": {
+      "name": "Matthew Jamieson",
+      "verifiedOn": "2026-12-06",
+      "source": "https://waisnj.com/en/welcome-from-the-head/"
+    },
+    "xi-an-hanova-international-school|china": {
+      "name": "Dr Lucas J. Roberts",
+      "verifiedOn": "2026-12-06",
+      "source": "https://hanova.org/meet-the-principal/"
+    },
+    "xiamen-international-school|china": {
+      "name": "Inna Klein",
+      "verifiedOn": "2026-12-06",
+      "source": "https://xischina.com/about-xis/welcome/"
+    },
     "yes-international-school|japan": {
       "name": "Kaoru Takeuchi",
       "verifiedOn": "2026-10-28",
       "source": "https://www.yesinternationalschool.com/"
+    },
+    "yew-chung-international-school-qingdao|china": {
+      "name": "Christine Carey",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.ycis-qd.com/en"
+    },
+    "zhuhai-international-school|china": {
+      "name": "Evi Singleton",
+      "verifiedOn": "2026-12-06",
+      "source": "https://www.zischina.com/"
     }
   }
 }

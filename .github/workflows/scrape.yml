@@ -159,7 +159,7 @@ jobs:
         continue-on-error: true
         run: |
           node --experimental-strip-types --no-warnings src/cli.ts ready --limit 2000
-          jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, subject, school, country, city, bodyHtml, bodyText}]}' \
+          jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, subject, school, country, city, bodyHtml, bodyText}], toWrite: [(.toWrite // [])[] | {to, subject, school, country, city, why, bodyText}]}' \
             data/ready-queue.json > "$RUNNER_TEMP/queue.json"
           curl -sS -L --max-time 60 -H "Content-Type: application/json" -o "$RUNNER_TEMP/reply.json" -d @"$RUNNER_TEMP/queue.json" "$SENDER_URL"
           rm -f "$RUNNER_TEMP/queue.json" data/ready-queue.json data/sheet-queue.csv

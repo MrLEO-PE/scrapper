@@ -52,6 +52,25 @@ export function notReadyReason(r: Recipient): string | null {
   return null;
 }
 
+/** The gap you fill in a letter the scraper could not make specific; the sender refuses to send it unfilled. */
+export const YOUR_LINE = "[YOUR LINE: one sentence on why this school — something it stands for or does that you can name.]";
+
+/** Why a letter waits for your line, or null when it is ready, already sent, or blocked for another reason. */
+export function toWriteReason(r: Recipient): string | null {
+  if (r.missing.length || r.lastSent || r.skipped || r.appliedRecently) return null;
+  const why = notReadyReason(r);
+  if (!why || !/^(?:no fact held|no value line|needs a check)/.test(why)) return null;
+  return why.startsWith("needs a check") ? "head's name not confirmed, so the letter greets the team" : "no line about this school yet";
+}
+
+/** The letter with the gap for your line after its opening paragraph. */
+export function withYourLine(body: string): string {
+  const paras = body.split("\n\n");
+  const at = paras.findIndex((p) => /^I am applying/.test(p));
+  paras.splice(at < 0 ? 1 : at + 1, 0, YOUR_LINE);
+  return paras.join("\n\n");
+}
+
 /**
  * The letters a person has to look at first, for the weekly GitHub issue. The
  * repo is public, so the issue says the school, why and where to check, never
@@ -106,6 +125,17 @@ export function writeReadyQueue(
       bodyHtml: letterHtml(r.marked),
       bodyText: r.body,
       afterSend: `npm run mark-sent -- ${r.email}`,
+    })),
+    // Not ready only for want of a line about the school: you write that line in the Sender tab.
+    // The sender sends one only once you saved your own version with the gap filled (ownLetters_).
+    toWrite: recipients.filter((r) => toWriteReason(r)).map((r) => ({
+      to: r.email,
+      subject: r.subject,
+      school: r.schools.map((s) => s.name).join(" / "),
+      country: r.country,
+      city: r.city,
+      why: toWriteReason(r),
+      bodyText: withYourLine(r.body),
     })),
   };
   writeFileSync(READY_QUEUE_PATH, JSON.stringify(queue, null, 2));
