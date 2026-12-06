@@ -218,3 +218,13 @@ test("never invents an address from an accented one it cannot read", () => {
   assert.equal(extractEmails("Email:careers@s.edu", "p", "html")[0]?.email, "careers@s.edu");
   assert.equal(extractEmails("(hr@s.edu)", "p", "html")[0]?.email, "hr@s.edu");
 });
+
+test("a league the school's teams play in reads as a sentence, answered with my events work; a debating league is not PE", async () => {
+  const { speculativeEmail } = await import("../src/export/email.ts");
+  const d = speculativeEmail({ school: "Test School", peHook: "competing in the Bangkok International Schools Athletic Conference" });
+  assert.match(d.body, /I noticed your teams compete in the Bangkok International Schools Athletic Conference\. That is what I do now: I organise events/);
+  assert.equal(d.hookKind, "pe");
+  const n = speculativeEmail({ school: "Test School", peHook: "competing in the MESAC Academic Games" });
+  assert.doesNotMatch(n.body, /Academic Games/);
+  assert.equal(n.hookKind, null);
+});

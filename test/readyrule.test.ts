@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { notReadyReason, toWriteReason, withYourLine, YOUR_LINE } from "../src/export/readyqueue.ts";
+import type { Recipient } from "../src/export/recipients.ts";
+
+const r = (over: Partial<Recipient> & { schoolFact?: string | null; peFact?: string | null }): Recipient => ({
+  missing: [], flags: [], factQuality: "unique", hookKind: null, applications: [], appliedRecently: false, lastSent: undefined, skipped: undefined,
+  ...over,
+  brief: { website: null, careersPage: null, curriculum: [], jobs: [], principal: null, schoolFact: over.schoolFact ?? null, peFact: over.peFact ?? null },
+} as unknown as Recipient);
+
+test("a letter goes when its line rests on a stated value, an advert duty, or a league or sports programme", () => {
+  assert.equal(notReadyReason(r({ hookKind: "value", schoolFact: "states its mission as “To inspire”" })), null);
+  assert.equal(notReadyReason(r({ hookKind: "advert" })), null);
+  assert.equal(notReadyReason(r({ hookKind: "pe", peFact: "competing in the Bangkok International Schools Athletic Conference" })), null);
+  assert.equal(notReadyReason(r({ hookKind: "pe", peFact: "your sports programme covering football and swimming" })), null);
+});
+
+test("an accreditation, an age or a bare facility is still not a reason, and a doubt still holds a letter", () => {
+  assert.equal(notReadyReason(r({ hookKind: "school", schoolFact: "is accredited by WASC" })), "no value line from the school yet");
+  assert.equal(notReadyReason(r({ hookKind: "pe", peFact: "the outdoor tennis courts" })), "no value line from the school yet");
+  assert.equal(notReadyReason(r({ hookKind: null, factQuality: "none" })), "no fact held for this school alone");
+  assert.match(notReadyReason(r({ hookKind: "advert", flags: ["advert asks for IB PYP, which is not in my profile"] }))!, /^needs a check/);
+});
+
+test("a letter waiting for your line gets the gap after its opening paragraph", () => {
+  const body = withYourLine("Dear team,\n\nI am applying for a PE position.\n\nWHAT I WOULD BRING");
+  assert.equal(body, `Dear team,\n\nI am applying for a PE position.\n\n${YOUR_LINE}\n\nWHAT I WOULD BRING`);
+  assert.equal(toWriteReason(r({ hookKind: "school", schoolFact: "is accredited by WASC" })), "no line about this school yet");
+  assert.equal(toWriteReason(r({ hookKind: "value", schoolFact: "states its mission as “To inspire”" })), null);
+});

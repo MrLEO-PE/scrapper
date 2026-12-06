@@ -88,6 +88,8 @@ export interface DraftEmail {
   missing: string[];
   /** Things to check before sending. Never part of the body. */
   flags: string[];
+  /** What the school-specific line rests on: a duty quoted from its advert, a value it states, a PE fact, another fact, or none. */
+  hookKind?: "advert" | "value" | "pe" | "school" | null;
 }
 
 let cached: Profile | null = null;
@@ -241,9 +243,11 @@ export function buildLetter(i: LetterInputs): DraftEmail {
   // when it was read. Said back to a principal it is a broken sentence, so it is left out.
   const dangling = /\b(?:as|a|an|the|of|and|or|to|in|for|with|at|by|on|from|that|which|is|are|such)\s*$/i;
   const whole = (h?: string | null): string | null => (h && !dangling.test(h.trim()) ? h : null);
-  const peHook = whole(i.peHook);
+  // A league for debating or leadership is not a PE fact, however "competing in" it reads.
+  const notPe = !!i.peHook && /\b(?:academic|leadership|youth lead|debate|model united|maths?|science|robotic|quiz|spelling)\b/i.test(i.peHook);
+  const peHook = notPe ? null : whole(i.peHook);
   const schoolHook = whole(i.schoolHook);
-  if ((i.peHook && !peHook) || (i.schoolHook && !schoolHook)) flags.push("a stored fact about this school was cut off mid-sentence, so it was left out — add one from their own site");
+  if ((i.peHook && !notPe && !peHook) || (i.schoolHook && !schoolHook)) flags.push("a stored fact about this school was cut off mid-sentence, so it was left out — add one from their own site");
 
   const subject = `${profile.subjectName ?? profile.name} — Application: ${role || "PE Teacher"}${group ? "" : ` — ${schoolText}`}`;
 
@@ -300,7 +304,7 @@ export function buildLetter(i: LetterInputs): DraftEmail {
       : valueLine
         ? `${valueLine} ${themeOf(schoolHook!) ? bridgeFor(schoolHook!) : profile.valueBridge ?? profile.bridge}`
       : peHook
-        ? `I noticed ${peHook}. ${bridgeFor(peHook)}`
+        ? `I noticed ${peHook.replace(/^competing in /, "your teams compete in ")}. ${(/^(?:competing in|your sports programme)\b/.test(peHook) && profile.adBridges.events) || bridgeFor(peHook)}`
         : schoolHook
           ? `${i.schools[0]} ${schoolHook}. ${bridgeFor(schoolHook)}`
           : null;
@@ -341,7 +345,8 @@ export function buildLetter(i: LetterInputs): DraftEmail {
     ...(profile.title ? [profile.title] : []),
   ].join("\n");
 
-  return { body: plainOf(marked), marked, subject, missing: [], flags };
+  const hookKind = group ? null : duty ? "advert" : valueLine ? "value" : peHook ? "pe" : schoolHook ? "school" : null;
+  return { body: plainOf(marked), marked, subject, missing: [], flags, hookKind };
 }
 // ---- the three kinds of letter -------------------------------------------
 

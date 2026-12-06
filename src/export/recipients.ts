@@ -23,7 +23,8 @@
  */
 
 import type { SchoolRow } from "../store/db.ts";
-import { groupSpeculativeEmail, speculativeEmail } from "./email.ts";
+import { draftEmail, groupSpeculativeEmail, speculativeEmail } from "./email.ts";
+import { pickDuty } from "../match/advertpick.ts";
 import { trustedPeHook, trustedSchoolHook } from "./hooktrust.ts";
 import { principalFor } from "./factsource.ts";
 import { ledgerState } from "../ledger.ts";
@@ -54,6 +55,8 @@ export interface Recipient {
   rankBasis: string | null;
   contactName: string | null;
   factQuality: FactQuality;
+  /** What the letter's school-specific line rests on (see DraftEmail.hookKind); null for a shared inbox or no line. */
+  hookKind: "advert" | "value" | "pe" | "school" | null;
   subject: string;
   body: string;
   /** The same letter with ** around the words that are bold, for the formatted copy. */
@@ -138,10 +141,10 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
   }
 
   // Open PE vacancies by school, for the brief that goes to the letter builder.
-  const openJobs = new Map<string, { title: string; url: string; deadline: string | null }[]>();
+  const openJobs = new Map<string, { title: string; url: string; deadline: string | null; description: string }[]>();
   for (const j of queryJobs({ peOnly: true, status: "open" })) {
     if (!j.school_key) continue;
-    openJobs.set(j.school_key, [...(openJobs.get(j.school_key) ?? []), { title: j.title, url: j.url, deadline: j.deadline_at }]);
+    openJobs.set(j.school_key, [...(openJobs.get(j.school_key) ?? []), { title: j.title, url: j.url, deadline: j.deadline_at, description: j.description ?? "" }]);
   }
 
   const recipients: Recipient[] = [];
@@ -219,6 +222,7 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
         ...base,
         contactName: null,
         factQuality: "group",
+        hookKind: null,
         subject: draft.subject,
         body: draft.body,
         marked: draft.marked,
@@ -231,7 +235,7 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
     const s = schools[0]!;
     const schoolHook = trustedSchoolHook(s.school_hook);
     const peHook = trustedPeHook(s.pe_hook);
-    const draft = speculativeEmail({
+    const facts = {
       school: s.name,
       // Only the principal is greeted by name. A Director of Sport or an HR
       // contact is somebody to write TO, not somebody to call "Principal".
@@ -239,14 +243,18 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
       schoolHook,
       peHook,
       curriculum: s.curriculum_json ? (JSON.parse(s.curriculum_json) as string[]) : null,
-    });
+    };
+    // An open PE advert with a duty I can answer makes this an application to that post, quoting the duty.
+    const job = (openJobs.get(s.school_key) ?? []).find((j) => pickDuty(j.description));
+    const draft = job ? draftEmail({ ...facts, role: job.title, advertText: job.description }) : speculativeEmail(facts);
 
     recipients.push({
       ...base,
       // Only a name a person has confirmed. A candidate read off a page is
       // not shown as though it were the contact.
       contactName: principalFor(s).principalSource?.kind === "verified" ? principalFor(s).principal : null,
-      factQuality: schoolHook || peHook ? "unique" : "none",
+      factQuality: schoolHook || peHook || draft.hookKind === "advert" ? "unique" : "none",
+      hookKind: draft.hookKind ?? null,
       subject: draft.subject,
       body: draft.body,
       marked: draft.marked,
