@@ -48,6 +48,7 @@ export const REQUIREMENTS: { key: string; label: string; re: RegExp }[] = [
   { key: "coordination", label: "coordination / leading a team", re: /\b(?:co[\s-]?ordinat\w+|head\s+of|lead(?:ing|ership)?\s+(?:a\s+)?(?:team|department|phase)|second\s+in\s+(?:department|charge)|subject\s+lead\w*|curriculum\s+lead\w*)\b/i },
   { key: "british", label: "British curriculum", re: /\bBritish\s+curriculum\b|\bNational\s+Curriculum\b|\bKey\s+Stage\b|\bEYFS\b/i },
   { key: "american", label: "American curriculum", re: /\bAmerican\s+curriculum\b|\bCommon\s+Core\b|\bAP\b|\bAdvanced\s+Placement\b/i },
+  { key: "french", label: "French curriculum", re: /\bFrench\s+(?:national\s+)?curriculum\b|\bAEFE\b|\bprogrammes?\s+fran[cç]ais\b/i },
   { key: "swimming", label: "swimming teaching", re: /\bswim(?:ming)?\b|\baquatics?\b|\bpool\b/i },
   { key: "primary", label: "primary PE", re: /\bprimary\b|\belementary\b|\bEYFS\b|\bearly\s+years\b/i },
   { key: "secondary", label: "secondary PE", re: /\bsecondary\b|\bhigh\s+school\b|\bmiddle\s+school\b|\bsenior\s+school\b/i },

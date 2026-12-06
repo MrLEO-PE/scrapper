@@ -35,12 +35,21 @@
   "websiteLine": "You can see my teaching style, videos and apps on {website}",
   "closing": "I have attached my CV. Thank you for your time. I would welcome a short call to discuss how I could contribute to your PE department.",
   "//qualifications": "What you can evidence, used only to flag what an advert asks for that you do not hold. `key` must be one from src/match/fit.ts.",
+  "//qualifications-2026-12-06": "Added on Leo's word: secondary and primary PE, American and French curriculum, GCSE PE, sports coaching, co-curricular activities, swimming teaching (teaching it, not a certificate). Not held: IB (any programme), A Level PE, BTEC Sport, British National Curriculum.",
   "qualifications": [
     {
       "key": "igcse",
       "label": "IGCSE PE",
       "phrase": "Cambridge IGCSE PE"
     },
+    { "key": "secondary", "label": "secondary PE", "phrase": "secondary PE" },
+    { "key": "primary", "label": "primary PE", "phrase": "primary PE" },
+    { "key": "american", "label": "American curriculum", "phrase": "the American curriculum" },
+    { "key": "french", "label": "French curriculum", "phrase": "the French curriculum" },
+    { "key": "gcse", "label": "GCSE PE", "phrase": "GCSE PE" },
+    { "key": "coaching", "label": "sports coaching", "phrase": "coaching school teams" },
+    { "key": "ccas", "label": "co-curricular activities", "phrase": "co-curricular activities" },
+    { "key": "swimming", "label": "swimming teaching", "phrase": "teaching swimming" },
     {
       "key": "cambridge",
       "label": "Cambridge curriculum",

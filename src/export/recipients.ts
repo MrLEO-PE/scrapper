@@ -93,6 +93,8 @@ export interface Recipient {
   monthsSinceSent: number | null;
 }
 
+const NOT_MY_POST = /\b(?:relief|daily[\s-]rated|part[\s-]?time|hourly|substitute|supply|cover|intern|assistant|coach|football|soccer)\b/i;
+
 /** The one address to write to for a school, in the order a careers address beats everything else. */
 function resolveAddress(s: SchoolRow): { email: string; tier: RecipientTier } | null {
   if (s.career_email) return { email: s.career_email, tier: "careers" };
@@ -245,8 +247,11 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
       curriculum: s.curriculum_json ? (JSON.parse(s.curriculum_json) as string[]) : null,
     };
     // An open PE advert with a duty I can answer makes this an application to that post, quoting the duty.
-    const job = (openJobs.get(s.school_key) ?? []).find((j) => pickDuty(j.description));
-    const draft = job ? draftEmail({ ...facts, role: job.title, advertText: job.description }) : speculativeEmail(facts);
+    // Not a relief, part-time, hourly or coach-only post, nor a football specialist (profile: never claim football).
+    const job = (openJobs.get(s.school_key) ?? []).find((j) => !NOT_MY_POST.test(j.title) && pickDuty(j.description));
+    // A bilingual title ("PE Teacher 体育老师") keeps its English half in an English letter.
+    const role = job?.title.replace(/[㐀-鿿]+/g, " ").replace(/\s+/g, " ").trim();
+    const draft = job && role ? draftEmail({ ...facts, role, advertText: job.description }) : speculativeEmail(facts);
 
     recipients.push({
       ...base,
