@@ -43,10 +43,27 @@ function load(): { school: Set<string>; pe: Set<string> } {
  */
 const JOINER = /\b(?:as|a|an|the|of|and|or|to|in|for|with|at|by|on|from|that|which|is|are|such|its|their|our|we|following)\s*$/i;
 
+/**
+ * A quoted line that reads as the school stating what it stands for, not a heading, a greeting, a
+ * slogan in initials or text garbled when the page was read ("What do we aim to achieve", "Welcome
+ * to the place where\u2026", "to provide the B.E.S.T", the same phrase twice).
+ */
+export function plausibleValue(quote: string): boolean {
+  const q = quote.trim();
+  if (/^(?:what|how|why|who|where|when|which|welcome|two|three|four|five|here|this is|these are)\b/i.test(q)) return false;
+  if (/\b(?:[A-Z]\.){2,}|\b(?:tapestry|abundance)\b/.test(q)) return false;
+  const words = q.toLowerCase().match(/[a-z']+/g) ?? [];
+  const trigrams = words.slice(0, -2).map((w, i) => `${w} ${words[i + 1]} ${words[i + 2]}`);
+  if (new Set(trigrams).size < trigrams.length) return false;
+  // "\u2026Indian values is deeply rooted\u2026": a verb after a plural with no subject of its own is a stitched sentence.
+  return !/\b\w+s is deeply\b/i.test(q);
+}
+
 function cleanSchool(h: string): string | null {
   const t = h.trim();
   // A mission or values line, quoted word for word from the school's own page (see importfacts.ts).
-  if (/^states its (?:mission|values|vision) as \u201c[^\u201d]{15,140}\u201d$/.test(t)) return t;
+  const v = /^states its (?:mission|values|vision) as \u201c([^\u201d]{15,140})\u201d$/.exec(t);
+  if (v) return plausibleValue(v[1]!) ? t : null;
   // What its careers page says it looks for in teachers, quoted word for word (see importfacts.ts).
   if (/^says on its careers page \u201c[^\u201d]{30,220}\u201d$/.test(t)) return t;
   if (/^is (?:an )?IB World School\b/i.test(t)) return "is an IB World School";

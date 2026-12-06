@@ -22,6 +22,7 @@ import { isNeverFetch } from "./enrich/social.ts";
 import { closeDb, getSchools, type SchoolRow } from "./store/db.ts";
 import { buildRecipients } from "./export/recipients.ts";
 import { notReadyReason } from "./export/readyqueue.ts";
+import { plausibleValue } from "./export/hooktrust.ts";
 import { isTargetCountry, targetCountries } from "./directoryconfig.ts";
 import { salaryToUsdAverage } from "./enrich/salary.ts";
 import { loadFxRates, toUsd } from "./enrich/fx.ts";
@@ -89,6 +90,7 @@ export function valueAfterHeading(text: string): { type: string; quote: string }
 
 /** A whole sentence of the school's own, in the shape import-facts accepts; not a menu, an advert or a fragment. */
 export function goodQuote(quote: string): boolean {
+  if (!plausibleValue(quote)) return false;
   const words = quote.split(/\s+/);
   if (words.length < 4 || words.length > 22 || quote.length < 15 || quote.length > 140) return false;
   // Menus, separators, the heading word again, or an advert to parents ("your child…").

@@ -213,9 +213,9 @@ function listed(items: string[]): string {
 /** What a school's fact is about. First match wins; nothing matches, no theme, and the general bridge is used. */
 const THEMES: { theme: HookTheme; re: RegExp }[] = [
   { theme: "innovation", re: /innovat|technolog|digital|\bSTEM\b|\blab(?:s|oratories)?\b|robot|coding|\bAI\b|research|forward[- ]think/i },
-  { theme: "responsibility", re: /responsib|independen|agency|leadership|service|self[- ]?(?:manage|direct|review|assess)|autonom|student[- ]led|take (?:the )?lead/i },
-  { theme: "holistic", re: /holistic|whole[- ]?(?:child|person)|well-?being|all-round|balanced|character/i },
-  { theme: "understanding", re: /inquir|conceptual|critical thinking|deep(?:er)? (?:understanding|learning)|understand/i },
+  { theme: "responsibility", re: /responsib|independen|agency|leadership|\bleaders?\b|service|self[- ]?(?:manage|direct|review|assess)|autonom|student[- ]led|take (?:the )?lead|empower/i },
+  { theme: "holistic", re: /holistic|whole[- ]?(?:child|person)|well-?being|all-round|balanced|character|potential|best in every|every (?:child|student|learner)|\bgrowth\b/i },
+  { theme: "understanding", re: /inquir|conceptual|critical thinking|deep(?:er)? (?:understanding|learning)|understand|curios|love of learning|lifelong learn|passion for learning|joy of learning|wonder/i },
   { theme: "community", re: /\bcommunit(?:y|ies)\b|\btogether\b|belong|respect|kindness|compassion|caring|collaborat|inclusive|family/i },
 ];
 
