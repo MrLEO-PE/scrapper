@@ -5,12 +5,36 @@
  * the script's web-app address and password once; that browser keeps them,
  * and every read or change goes straight to your script, which checks the
  * password and every value (cleanSettings_) before saving anything.
+ *
+ * Countries and cities are picked from the scraped schools, never typed, so
+ * they match the letters' own country and city exactly.
  */
 
-export const SENDER_TAB_BODY = `
+/** Country -> [city, schools][], biggest first; cities merged case-blind ("wuhan" = "Wuhan"). */
+export function senderPlaces(schools: { country: string | null; city: string | null }[]): Record<string, [string, number][]> {
+  const by = new Map<string, Map<string, [string, number]>>();
+  for (const s of schools) {
+    if (!s.country) continue;
+    const cities = by.get(s.country) ?? by.set(s.country, new Map()).get(s.country)!;
+    const city = s.city?.trim();
+    if (!city) continue;
+    const hit = cities.get(city.toLowerCase());
+    if (hit) hit[1]++;
+    else cities.set(city.toLowerCase(), [city, 1]);
+  }
+  const out: Record<string, [string, number][]> = {};
+  for (const [country, cities] of by) out[country] = [...cities.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return out;
+}
+
+export function senderTabBody(places: Record<string, [string, number][]>): string {
+  // JSON inside a script tag: "<" escaped so a school name cannot close the tag.
+  const data = JSON.stringify(places).replace(/</g, "\\u003c");
+  return `
 <p class="nr-lead">Which countries and cities get your letters first, how many a day, and practice or real.
 The settings live in your Google script, not on this public page. This browser only keeps the script's address and password.</p>
 <p id="snd-msg" class="snd-msg" role="status"></p>
+<script type="application/json" id="snd-data">${data}</script>
 
 <form id="snd-connect" class="snd-box">
   <label>Web app URL <input id="snd-url" type="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
@@ -22,11 +46,9 @@ The settings live in your Google script, not on this public page. This browser o
   <p id="snd-state" class="snd-state"></p>
 
   <h2 class="nr-h">Where first</h2>
-  <label>Countries, in order <input id="snd-countries" placeholder="Thailand, Malaysia"></label>
-  <label>Cities, in order <input id="snd-cities" placeholder="Bangkok, Kuala Lumpur"></label>
+  <label>Add a country <select id="snd-add"></select></label>
+  <ol id="snd-countries" class="snd-countries"></ol>
   <label class="snd-check"><input type="checkbox" id="snd-only"> Only these places (untick: these first, then everywhere else)</label>
-  <p class="nr-note">Waiting in the queue. Click one to add it:</p>
-  <ul id="snd-places" class="snd-places"></ul>
 
   <h2 class="nr-h">How many</h2>
   <label>Emails a day <input id="snd-cap" type="number" min="0" max="90" placeholder="empty: 20, then +10 a week, up to 80"></label>
@@ -41,26 +63,34 @@ The settings live in your Google script, not on this public page. This browser o
     <button class="nr-btn" type="button" id="snd-forget">Forget this browser</button>
   </p>
 </form>`;
+}
 
 export const SENDER_TAB_CSS = `
-  .snd-box { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 560px; }
+  .snd-box { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 640px; }
   .snd-box[hidden] { display: none; }
-  .snd-box label:not(.snd-check) { align-self: stretch; }
-  .snd-box label.snd-check input { width: auto; flex: none; margin: 0; }
   .snd-box label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .snd-box label:not(.snd-check) { align-self: stretch; }
   .snd-box label.snd-check { flex-direction: row; align-items: center; gap: 8px; color: var(--fg); }
-  .snd-box input[type=url], .snd-box input[type=password], .snd-box input[type=number], .snd-box input[type=date], .snd-box input:not([type]) {
+  .snd-box label.snd-check input { width: auto; flex: none; margin: 0; }
+  .snd-box input[type=url], .snd-box input[type=password], .snd-box input[type=number], .snd-box input[type=date], .snd-box select {
     font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
   }
-  .snd-box input:focus-visible { outline: 2px solid #1f883d; outline-offset: 1px; }
+  .snd-box input:focus-visible, .snd-box select:focus-visible { outline: 2px solid #1f883d; outline-offset: 1px; }
   .snd-box button { cursor: pointer; font: inherit; font-size: 13px; background: none; }
   .snd-box button.primary { background: var(--fg); color: var(--bg); }
   .snd-state { font-weight: 600; margin: 0; }
   .snd-state.real { color: #cf222e; }
   .snd-msg { min-height: 1.2em; color: var(--muted); font-size: 13px; }
-  .snd-places { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .snd-places li { display: flex; flex-wrap: wrap; gap: 5px; }
-  .snd-places button.city { color: var(--muted); }
+  .snd-countries { margin: 0; padding: 0 0 0 22px; align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
+  .snd-countries:empty { display: none; }
+  .snd-countries > li { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+  .snd-chead, .snd-cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .snd-chead b { margin-right: 4px; }
+  .snd-meta { font-size: 12.5px; color: var(--muted); margin-right: auto; }
+  .snd-cbar { margin: 6px 0; }
+  .snd-cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 10px; max-height: 230px; overflow: auto; }
+  .snd-box .snd-cities label.snd-check { font-size: 13px; }
+  .snd-ready { color: #1f883d; font-weight: 600; }
   .snd-actions { display: flex; gap: 8px; margin-top: 8px; }
 `;
 
@@ -68,17 +98,105 @@ export const SENDER_TAB_SCRIPT = `
 (function () {
   var KEY = "sender-conn";
   var $ = function (id) { return document.getElementById(id); };
+  var PLACES = JSON.parse($("snd-data").textContent);
+  var NAMES = Object.keys(PLACES).sort(function (a, b) { return schools(b) - schools(a) || a.localeCompare(b); });
   var conn = {};
   var wasDry = true;
+  var ready = {};     // country -> {n, cities: {city: n}}, from the script once connected
+  var chosen = [];    // [{name, off: {lowercase city: true}}], in priority order
   try { conn = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { conn = {}; }
 
+  function schools(c) { return (PLACES[c] || []).reduce(function (t, x) { return t + x[1]; }, 0); }
+  function cities(c) { return PLACES[c] || []; }
   function msg(t) { $("snd-msg").textContent = t; }
-  function list(id) { return $(id).value.split(",").map(function (s) { return s.trim(); }).filter(Boolean); }
-  function add(id, v) { var l = list(id); if (l.indexOf(v) < 0) l.push(v); $(id).value = l.join(", "); }
-  function btn(text, cls, onclick) {
-    var b = document.createElement("button");
-    b.type = "button"; b.className = "nr-btn " + cls; b.textContent = text; b.onclick = onclick;
-    return b;
+  function list(v) { return String(v || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function btn(text, onclick) { var b = el("button", "nr-btn", text); b.type = "button"; b.onclick = onclick; return b; }
+  function readyIn(c) { return ready[c] ? ready[c].n : 0; }
+
+  function renderAdd() {
+    var sel = $("snd-add");
+    sel.textContent = "";
+    sel.appendChild(el("option", "", "Choose a country…")).value = "";
+    NAMES.forEach(function (c) {
+      if (chosen.some(function (x) { return x.name === c; })) return;
+      var o = el("option", "", c + "  ·  " + schools(c) + " schools" + (readyIn(c) ? "  ·  " + readyIn(c) + " letters ready" : ""));
+      o.value = c;
+      sel.appendChild(o);
+    });
+  }
+
+  function renderChosen() {
+    var ol = $("snd-countries");
+    ol.textContent = "";
+    chosen.forEach(function (x, i) {
+      var li = el("li");
+      var head = el("div", "snd-chead");
+      head.appendChild(el("b", "", x.name));
+      var meta = el("span", "snd-meta", schools(x.name) + " schools");
+      if (readyIn(x.name)) meta.appendChild(el("span", "snd-ready", "  ·  " + readyIn(x.name) + " letters ready"));
+      head.appendChild(meta);
+      if (i > 0) head.appendChild(btn("↑ Up", function () { chosen.splice(i - 1, 0, chosen.splice(i, 1)[0]); render(); }));
+      head.appendChild(btn("Remove", function () { chosen.splice(i, 1); render(); }));
+      li.appendChild(head);
+
+      var cs = cities(x.name);
+      if (cs.length) {
+        var bar = el("div", "snd-cbar");
+        var count = el("span", "snd-meta");
+        var grid = el("div", "snd-cities");
+        var boxes = [];
+        var recount = function () {
+          var on = boxes.filter(function (b) { return b.checked; }).length;
+          count.textContent = on === boxes.length ? "All " + on + " cities" : on + " of " + boxes.length + " cities";
+        };
+        cs.forEach(function (pair) {
+          var lab = el("label", "snd-check");
+          var box = el("input");
+          box.type = "checkbox";
+          box.checked = !x.off[pair[0].toLowerCase()];
+          box.onchange = function () { if (box.checked) delete x.off[pair[0].toLowerCase()]; else x.off[pair[0].toLowerCase()] = true; recount(); };
+          boxes.push(box);
+          lab.appendChild(box);
+          var r = ready[x.name] && ready[x.name].cities[pair[0]];
+          lab.appendChild(document.createTextNode(pair[0] + " · " + pair[1]));
+          if (r) lab.appendChild(el("span", "snd-ready", " · " + r + " ready"));
+          grid.appendChild(lab);
+        });
+        bar.appendChild(btn("All", function () { x.off = {}; boxes.forEach(function (b) { b.checked = true; }); recount(); }));
+        bar.appendChild(btn("None", function () { cs.forEach(function (p) { x.off[p[0].toLowerCase()] = true; }); boxes.forEach(function (b) { b.checked = false; }); recount(); }));
+        bar.appendChild(count);
+        li.appendChild(bar);
+        li.appendChild(grid);
+        recount();
+      } else {
+        li.appendChild(el("p", "nr-note", "No scraped school lists a city here, so the whole country counts."));
+      }
+      ol.appendChild(li);
+    });
+  }
+
+  function render() { renderAdd(); renderChosen(); }
+
+  // Saved lists back to tick boxes. A country the scrape never saw is kept as typed.
+  function load(st) {
+    var cityList = list(st.TARGET_CITIES).map(function (s) { return s.toLowerCase(); });
+    chosen = list(st.TARGET_COUNTRIES).map(function (typed) {
+      var name = NAMES.filter(function (c) { return c.toLowerCase() === typed.toLowerCase(); })[0] || typed;
+      var off = {};
+      if (cityList.length) cities(name).forEach(function (p) { if (cityList.indexOf(p[0].toLowerCase()) < 0) off[p[0].toLowerCase()] = true; });
+      return { name: name, off: off };
+    });
+  }
+
+  // Every city ticked everywhere: no city list at all. Otherwise the ticked ones, in order.
+  function citySetting() {
+    var all = true;
+    var on = [];
+    chosen.forEach(function (x) {
+      cities(x.name).forEach(function (p) { if (x.off[p[0].toLowerCase()]) all = false; else on.push(p[0]); });
+    });
+    return all ? "" : on.join(", ");
   }
 
   function call(set) {
@@ -98,10 +216,11 @@ export const SENDER_TAB_SCRIPT = `
   function show(s) {
     var st = s.settings;
     wasDry = s.dry;
+    ready = s.places || {};
     $("snd-connect").hidden = true;
     $("snd-main").hidden = false;
-    $("snd-countries").value = st.TARGET_COUNTRIES;
-    $("snd-cities").value = st.TARGET_CITIES;
+    load(st);
+    render();
     $("snd-only").checked = st.ONLY_TARGETS !== "false";
     $("snd-cap").value = st.DAILY_CAP;
     $("snd-pause").value = st.PAUSE_UNTIL;
@@ -110,20 +229,15 @@ export const SENDER_TAB_SCRIPT = `
     state.className = "snd-state" + (s.dry ? "" : " real");
     state.textContent = (s.dry ? "Practice mode: drafts only." : "REAL mode: emails are sent.") +
       (st.PAUSE_UNTIL ? " Paused until " + st.PAUSE_UNTIL + "." : "") +
-      " Today " + s.today + " of " + s.cap + ". Next run: " + s.next + " letters, out of " + s.waiting + " waiting.";
-    var ul = $("snd-places");
-    ul.textContent = "";
-    Object.keys(s.places).sort(function (a, b) { return s.places[b].n - s.places[a].n; }).forEach(function (c) {
-      var li = document.createElement("li");
-      li.appendChild(btn(c + " · " + s.places[c].n, "", function () { add("snd-countries", c); }));
-      Object.keys(s.places[c].cities).forEach(function (y) {
-        li.appendChild(btn(y + " · " + s.places[c].cities[y], "city", function () { add("snd-cities", y); }));
-      });
-      ul.appendChild(li);
-    });
-    if (!ul.children.length) ul.textContent = "No letters waiting. The next scrape adds the ready ones.";
+      " Today " + s.today + " of " + s.cap + ". Next run: " + s.next + " letters, out of " + s.waiting + " ready.";
   }
 
+  $("snd-add").onchange = function () {
+    var c = this.value;
+    if (!c) return;
+    chosen.push({ name: c, off: {} });
+    render();
+  };
   $("snd-connect").onsubmit = function (e) {
     e.preventDefault();
     conn = { url: $("snd-url").value.trim(), secret: $("snd-secret").value };
@@ -135,8 +249,8 @@ export const SENDER_TAB_SCRIPT = `
     var real = document.querySelector("input[name=snd-mode]:checked").value === "false";
     if (real && wasDry && !confirm("Real mode: from the next run, emails go out from your Gmail with your CV. Continue?")) return;
     call({
-      TARGET_COUNTRIES: list("snd-countries").join(", "),
-      TARGET_CITIES: list("snd-cities").join(", "),
+      TARGET_COUNTRIES: chosen.map(function (x) { return x.name; }).join(", "),
+      TARGET_CITIES: citySetting(),
       ONLY_TARGETS: String($("snd-only").checked),
       DAILY_CAP: $("snd-cap").value,
       PAUSE_UNTIL: $("snd-pause").value,

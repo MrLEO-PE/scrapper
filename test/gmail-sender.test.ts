@@ -80,3 +80,10 @@ test("the Sender tab can only set known settings, checked", () => {
   assert.deepEqual([...bad2], ["DAILY_CAP", "PAUSE_UNTIL", "DRY_RUN"]);
   assert.deepEqual(JSON.parse(JSON.stringify(gs.cleanSettings_({ DAILY_CAP: "", PAUSE_UNTIL: "" }, []))), { DAILY_CAP: null, PAUSE_UNTIL: null });
 });
+
+test("a place list too long to store is refused, not cut", () => {
+  const bad: string[] = [];
+  const long = Array.from({ length: 1500 }, (_, i) => "City" + i).join(", ");
+  assert.deepEqual(JSON.parse(JSON.stringify(gs.cleanSettings_({ TARGET_CITIES: long }, bad))), {});
+  assert.deepEqual([...bad], ["TARGET_CITIES"]);
+});

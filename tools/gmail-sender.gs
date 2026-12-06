@@ -228,7 +228,9 @@ function cleanSettings_(set, bad) {
   var out = {};
   Object.keys(set).forEach(function (k) {
     var v = String(set[k] == null ? "" : set[k]).trim();
-    if (k === "TARGET_COUNTRIES" || k === "TARGET_CITIES") out[k] = v.split(",").map(function (s) { return s.trim(); }).filter(String).join(", ").slice(0, 1000) || null;
+    var names = v.split(",").map(function (s) { return s.trim(); }).filter(String).join(", ");
+    // A script property holds 9 kB; a cut list would silently drop places, so a too-long one is refused.
+    if ((k === "TARGET_COUNTRIES" || k === "TARGET_CITIES") && names.length <= 8000) out[k] = names || null;
     else if ((k === "ONLY_TARGETS" || k === "DRY_RUN") && (v === "true" || v === "false")) out[k] = v;
     else if (k === "DAILY_CAP" && (v === "" || (/^\d+$/.test(v) && +v <= HARD_STOP))) out[k] = v || null;
     else if (k === "PAUSE_UNTIL" && (v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v))) out[k] = v || null;

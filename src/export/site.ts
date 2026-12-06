@@ -25,7 +25,7 @@ import { buildRecipients } from "./recipients.ts";
 import { collapseRoles } from "../match/rolekey.ts";
 import { SOURCE_LABELS } from "./fields.ts";
 import { emailTabBody, EMAIL_TAB_CSS, EMAIL_TAB_SCRIPT } from "./emailtab.ts";
-import { SENDER_TAB_BODY, SENDER_TAB_CSS, SENDER_TAB_SCRIPT } from "./sendertab.ts";
+import { senderPlaces, senderTabBody, SENDER_TAB_CSS, SENDER_TAB_SCRIPT } from "./sendertab.ts";
 
 /**
  * Work out `owner/repo` so the pages can link back to the Actions tab.
@@ -185,7 +185,7 @@ export function buildSite(opts: SiteOptions): { dir: string; jobs: number; schoo
   });
 
   // Steers the Gmail sender; holds nothing itself (see sendertab.ts).
-  writePage(join(dir, "sender.html"), "Gmail sender", SENDER_TAB_BODY, {
+  writePage(join(dir, "sender.html"), "Gmail sender", senderTabBody(senderPlaces([...schools.values()])), {
     nav: navFor("sender.html"),
     extraCss: SENDER_TAB_CSS,
     extraScript: SENDER_TAB_SCRIPT,
