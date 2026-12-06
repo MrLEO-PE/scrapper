@@ -26,6 +26,12 @@
  *   DAILY_START 20, DAILY_STEP 10, DAILY_MAX 80   the ramp, per week since the first real send
  *   DAILY_CAP         a fixed number a day instead of the ramp
  *   SUMMARY_TO        where the daily summary goes (default: this account)
+ *   TICK_TO_SEND      true    only letters you ticked in the Sender tab go (false: every ready letter)
+ *
+ * YOUR EDITS. The Sender tab lists the ready letters; you tick the ones to
+ * send and may rewrite any. Ticks and edits live in a private Drive file
+ * ("jobs-sender-edits.json"), never in the repo, and your text replaces the
+ * generated one when that letter goes.
  *
  * NEVER TWICE. An address is skipped when the log sheet has it, or when your
  * Gmail Sent folder already holds a message to it. It is logged before the
@@ -38,6 +44,7 @@ var APPLIED_LABEL = "Jobs/Applied";
 var DRAFT_LABEL = "Jobs/Draft";
 var LOG_NAME = "Jobs sender log";
 var QUEUE_NAME = "jobs-sender-queue.json";
+var EDITS_NAME = "jobs-sender-edits.json";
 // The application threads, sent and received, that npm run sync-sent reads back (your letters' subjects carry both).
 var HISTORY_QUERY = "subject:(Leo Sevin Application) newer_than:2y";
 
@@ -67,6 +74,22 @@ function doPost(e) {
     var set = cleanSettings_(body.set || {}, bad);
     Object.keys(set).forEach(function (k) { if (set[k] === null) props.deleteProperty(k); else props.setProperty(k, set[k]); });
     return json_(status_(bad));
+  }
+
+  // The Sender tab's letter list: the ready letters in your places, with your ticks and edits.
+  if (body.action === "letters") return json_(lettersFor_());
+
+  // A tick or an edit for one letter. Locked: two quick clicks must not lose each other's change.
+  if (body.action === "edit") {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      var edits = readEdits_(props.getProperties());
+      var r = editOne_(edits, body);
+      if (!r.ok) return json_(r);
+      writeEdits_(edits);
+      return json_({ ok: true, edit: edits[r.to] || null });
+    } finally { lock.releaseLock(); }
   }
 
   if (body.action === "sync") {
@@ -105,7 +128,7 @@ function sendDaily() {
   var done = loggedEmails_(sheet, dry);
   var room = dailyCap_(p, p.FIRST_SEND_DATE || today, today) - countToday_(sheet, today, dry);
   if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
-  var letters = pickLetters_(readQueue_(p), done, targets_(p), Math.max(0, room));
+  var letters = pickLetters_(applyEdits_(readQueue_(p), readEdits_(p), tickOnly_(p)), done, targets_(p), Math.max(0, room));
 
   var cv = null;
   try { cv = p.CV_FILE_ID ? DriveApp.getFileById(p.CV_FILE_ID).getBlob() : null; } catch (err) { cv = null; }
@@ -231,12 +254,55 @@ function cleanSettings_(set, bad) {
     var names = v.split(",").map(function (s) { return s.trim(); }).filter(String).join(", ");
     // A script property holds 9 kB; a cut list would silently drop places, so a too-long one is refused.
     if ((k === "TARGET_COUNTRIES" || k === "TARGET_CITIES") && names.length <= 8000) out[k] = names || null;
-    else if ((k === "ONLY_TARGETS" || k === "DRY_RUN") && (v === "true" || v === "false")) out[k] = v;
+    else if ((k === "ONLY_TARGETS" || k === "DRY_RUN" || k === "TICK_TO_SEND") && (v === "true" || v === "false")) out[k] = v;
     else if (k === "DAILY_CAP" && (v === "" || (/^\d+$/.test(v) && +v <= HARD_STOP))) out[k] = v || null;
     else if (k === "PAUSE_UNTIL" && (v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v))) out[k] = v || null;
     else bad.push(k);
   });
   return out;
+}
+
+function tickOnly_(p) { return String(p.TICK_TO_SEND || "true").toLowerCase() !== "false"; }
+
+/** Your ticks and edits applied: ticked letters only when tickOnly, your subject and text where you wrote one. */
+function applyEdits_(letters, edits, tickOnly) {
+  var out = [];
+  letters.forEach(function (l) {
+    var e = edits[String(l.to || "").toLowerCase()];
+    if (tickOnly && !(e && e.ok)) return;
+    if (!e || (!e.subject && !e.bodyText)) return out.push(l);
+    var c = {};
+    Object.keys(l).forEach(function (k) { c[k] = l[k]; });
+    if (e.subject) c.subject = e.subject;
+    if (e.bodyText) { c.bodyText = e.bodyText; c.bodyHtml = textToHtml_(e.bodyText); }
+    out.push(c);
+  });
+  return out;
+}
+
+/** One tick or edit from the tab, checked. An empty text clears yours and brings the generated one back. */
+function editOne_(edits, body) {
+  var to = String(body.to || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: "no address" };
+  var e = edits[to] || {};
+  if ("ok" in body) e.ok = body.ok === true;
+  ["subject", "bodyText"].forEach(function (k) {
+    if (!(k in body)) return;
+    var v = body[k] == null ? "" : String(body[k]).trim();
+    if (v) e[k] = v.slice(0, k === "subject" ? 200 : 12000); else delete e[k];
+  });
+  e.at = new Date().toISOString().slice(0, 10);
+  if (!e.ok && !e.subject && !e.bodyText) delete edits[to]; else edits[to] = e;
+  return { ok: true, to: to };
+}
+
+/** Your plain text as the mail's HTML: paragraphs on blank lines, links clickable, nothing else interpreted. */
+function textToHtml_(text) {
+  var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  var paras = String(text).replace(/\r/g, "").split(/\n\s*\n/).map(function (para) {
+    return "<p>" + esc(para.trim()).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, function (u) { return '<a href="' + u + '">' + u + "</a>"; }).replace(/\n/g, "<br>") + "</p>";
+  });
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">' + paras.join("") + "</div>";
 }
 
 function targets_(p) {
@@ -263,9 +329,21 @@ function status_(bad) {
     pl.cities[y] = (pl.cities[y] || 0) + 1;
   });
   var settings = {};
-  ["TARGET_COUNTRIES", "TARGET_CITIES", "ONLY_TARGETS", "DAILY_CAP", "PAUSE_UNTIL", "DRY_RUN"].forEach(function (k) { settings[k] = p[k] || ""; });
+  ["TARGET_COUNTRIES", "TARGET_CITIES", "ONLY_TARGETS", "DAILY_CAP", "PAUSE_UNTIL", "DRY_RUN", "TICK_TO_SEND"].forEach(function (k) { settings[k] = p[k] || ""; });
   return { ok: true, rejected: bad || [], settings: settings, dry: dry, cap: cap, today: countToday_(sheet, today, dry),
-    waiting: waiting.length, next: pickLetters_(waiting, {}, targets_(p), cap).length, places: places };
+    waiting: waiting.length, next: pickLetters_(applyEdits_(waiting, readEdits_(p), tickOnly_(p)), {}, targets_(p), cap).length,
+    ticked: applyEdits_(waiting, readEdits_(p), true).length, places: places };
+}
+
+/** The ready letters in your places, in the order they would go, with your tick and edit beside each. */
+function lettersFor_() {
+  var p = PropertiesService.getScriptProperties().getProperties();
+  var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
+  var edits = readEdits_(p);
+  var list = pickLetters_(readQueue_(p), loggedEmails_(logSheet_(), dry), targets_(p), 300);
+  return { ok: true, letters: list.map(function (l) {
+    return { to: l.to, school: l.school || "", country: l.country || "", city: l.city || "", subject: l.subject, bodyText: l.bodyText || "", edit: edits[String(l.to).toLowerCase()] || null };
+  }) };
 }
 
 // --- storage ------------------------------------------------------------------
@@ -303,6 +381,18 @@ function sentRows_(sheet) {
     var day = r[0] instanceof Date ? Utilities.formatDate(r[0], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(r[0]);
     return { email: String(r[1]).toLowerCase(), date: day, schools: String(r[2] || "").split(" / ").filter(String) };
   });
+}
+
+function readEdits_(p) {
+  if (!p.EDITS_FILE_ID) return {};
+  return JSON.parse(DriveApp.getFileById(p.EDITS_FILE_ID).getBlob().getDataAsString() || "{}");
+}
+
+function writeEdits_(edits) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty("EDITS_FILE_ID");
+  if (id) DriveApp.getFileById(id).setContent(JSON.stringify(edits));
+  else props.setProperty("EDITS_FILE_ID", DriveApp.createFile(EDITS_NAME, JSON.stringify(edits), MimeType.PLAIN_TEXT).getId());
 }
 
 function readQueue_(p) {

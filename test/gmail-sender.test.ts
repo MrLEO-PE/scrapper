@@ -87,3 +87,28 @@ test("a place list too long to store is refused, not cut", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(gs.cleanSettings_({ TARGET_CITIES: long }, bad))), {});
   assert.deepEqual([...bad], ["TARGET_CITIES"]);
 });
+
+test("with ticks on, only ticked letters go, with your subject and text in place of the generated ones", () => {
+  const edits = { "a@x.org": { ok: true, bodyText: "Dear Ms Lee,\n\nMy site: https://mrleo-pe.github.io/CV/.\nThanks" }, "b@x.org": { ok: false }, "c@x.org": { ok: true, subject: "Mine" } };
+  const out = JSON.parse(JSON.stringify(gs.applyEdits_([letter("A@x.org"), letter("b@x.org"), letter("c@x.org"), letter("d@x.org")], edits, true)));
+  assert.deepEqual(out.map((l: any) => l.to), ["A@x.org", "c@x.org"]);
+  assert.equal(out[0].bodyText, edits["a@x.org"].bodyText);
+  assert.match(out[0].bodyHtml, /<p>Dear Ms Lee,<\/p><p>My site: <a href="https:\/\/mrleo-pe.github.io\/CV\/">https:\/\/mrleo-pe.github.io\/CV\/<\/a>\.<br>Thanks<\/p>/);
+  assert.equal(out[1].subject, "Mine");
+  assert.equal(out[1].bodyHtml, "<p>Hi</p>");
+  // Ticks off: every letter, still with your edits.
+  assert.equal(gs.applyEdits_([letter("a@x.org"), letter("d@x.org")], edits, false).length, 2);
+});
+
+test("an edit is checked, and clearing your text brings the generated letter back", () => {
+  const edits: any = {};
+  assert.equal(gs.editOne_(edits, { to: "not an address", ok: true }).ok, false);
+  gs.editOne_(edits, { to: " HR@School.org ", ok: true, bodyText: "  <b>Hello</b>  " });
+  assert.equal(edits["hr@school.org"].ok, true);
+  assert.equal(edits["hr@school.org"].bodyText, "<b>Hello</b>");
+  assert.match(gs.textToHtml_(edits["hr@school.org"].bodyText), /&lt;b&gt;Hello&lt;\/b&gt;/);
+  gs.editOne_(edits, { to: "hr@school.org", bodyText: "" });
+  assert.equal("bodyText" in edits["hr@school.org"], false);
+  gs.editOne_(edits, { to: "hr@school.org", ok: false });
+  assert.equal("hr@school.org" in edits, false);
+});

@@ -57,12 +57,21 @@ The settings live in your Google script, not on this public page. This browser o
   <h2 class="nr-h">Mode</h2>
   <label class="snd-check"><input type="radio" name="snd-mode" value="true"> Practice: make Gmail drafts, send nothing</label>
   <label class="snd-check"><input type="radio" name="snd-mode" value="false"> Real: send the emails, with your CV</label>
+  <label class="snd-check"><input type="checkbox" id="snd-tick"> Only the letters I tick below (untick: every ready letter in my places)</label>
 
   <p class="snd-actions">
     <button class="nr-btn primary" type="submit">Save</button>
     <button class="nr-btn" type="button" id="snd-forget">Forget this browser</button>
   </p>
-</form>`;
+</form>
+
+<section id="snd-letters-box" class="snd-box" hidden>
+  <h2 class="nr-h">Letters</h2>
+  <p class="nr-note">The ready letters in your places, in the order they go. Tick the ones to send, open one to read or rewrite it.
+  Your version replaces the generated one and is kept in your Google Drive, never on this site.</p>
+  <p class="snd-actions"><button type="button" class="nr-btn" id="snd-load">Refresh the list</button> <span id="snd-lcount" class="snd-meta"></span></p>
+  <ol id="snd-letters" class="snd-letters"></ol>
+</section>`;
 }
 
 export const SENDER_TAB_CSS = `
@@ -91,7 +100,14 @@ export const SENDER_TAB_CSS = `
   .snd-cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 10px; max-height: 230px; overflow: auto; }
   .snd-box .snd-cities label.snd-check { font-size: 13px; }
   .snd-ready { color: #1f883d; font-weight: 600; }
-  .snd-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .snd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .snd-letters { margin: 0; padding: 0 0 0 22px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+  .snd-letters > li { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+  .snd-letters > li.ticked { border-left: 3px solid #1f883d; }
+  .snd-letters summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .snd-letters textarea { font: inherit; font-size: 13.5px; line-height: 1.45; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; width: 100%; box-sizing: border-box; }
+  .snd-letters input.snd-subj { font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  .snd-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 1px 5px; }
 `;
 
 export const SENDER_TAB_SCRIPT = `
@@ -199,18 +215,92 @@ export const SENDER_TAB_SCRIPT = `
     return all ? "" : on.join(", ");
   }
 
-  function call(set) {
-    // The password only ever goes to Google's script host.
-    if (!/^https:\\/\\/script\\.google\\.com\\//.test(conn.url || "")) return msg("The URL must start with https://script.google.com/");
-    msg("Talking to your script…");
-    fetch(conn.url, { method: "POST", body: JSON.stringify({ secret: conn.secret, action: "settings", set: set || {} }) })
+  // Every request goes to your script with the password, and only to Google's script host.
+  function post(payload) {
+    if (!/^https:\\/\\/script\\.google\\.com\\//.test(conn.url || "")) return Promise.reject(new Error("the URL must start with https://script.google.com/"));
+    payload.secret = conn.secret;
+    return fetch(conn.url, { method: "POST", body: JSON.stringify(payload) })
       .then(function (r) { return r.json(); })
+      .then(function (s) { if (!s.ok) throw new Error(s.error || "the script said no"); return s; });
+  }
+  function fail(e) { msg("Could not reach the script: " + e.message + ". Check the URL and secret, or redeploy the script."); }
+
+  function call(set) {
+    msg("Talking to your script…");
+    post({ action: "settings", set: set || {} })
       .then(function (s) {
-        if (!s.ok) throw new Error(s.error || "the script said no");
         show(s);
         msg(s.rejected.length ? "Not saved, not a valid value: " + s.rejected.join(", ") : set ? "Saved. The next run (8am) uses it." : "Connected.");
+        loadLetters();
       })
-      .catch(function (e) { msg("Could not reach the script: " + e.message + ". Check the URL and secret, or redeploy the script."); });
+      .catch(fail);
+  }
+
+  var letters = [];
+  function loadLetters() {
+    $("snd-lcount").textContent = "Loading…";
+    post({ action: "letters" }).then(function (s) { letters = s.letters; renderLetters(); }).catch(fail);
+  }
+  function countLetters() {
+    var t = letters.filter(function (l) { return l.edit && l.edit.ok; }).length;
+    $("snd-lcount").textContent = letters.length + " letters in your places · " + t + " ticked to send";
+  }
+  function renderLetters() {
+    var ol = $("snd-letters");
+    ol.textContent = "";
+    $("snd-letters-box").hidden = false;
+    letters.forEach(function (l) {
+      var li = el("li", l.edit && l.edit.ok ? "ticked" : "");
+      var head = el("label", "snd-check");
+      var tick = el("input");
+      tick.type = "checkbox";
+      tick.checked = !!(l.edit && l.edit.ok);
+      head.appendChild(tick);
+      head.appendChild(el("b", "", l.school || l.to));
+      head.appendChild(el("span", "snd-meta", [l.city, l.country].filter(Boolean).join(", ") + " · " + l.to));
+      var badge = el("span", "snd-badge", "your version");
+      badge.hidden = !(l.edit && (l.edit.subject || l.edit.bodyText));
+      head.appendChild(badge);
+      li.appendChild(head);
+
+      var more = el("details");
+      more.appendChild(el("summary", "", "Read or rewrite"));
+      var subjLab = el("label", "", "Subject");
+      var subj = el("input", "snd-subj");
+      subj.value = (l.edit && l.edit.subject) || l.subject;
+      subjLab.appendChild(subj);
+      var bodyLab = el("label", "", "Letter (your CV is attached)");
+      var body = el("textarea");
+      body.rows = 18;
+      body.value = (l.edit && l.edit.bodyText) || l.bodyText;
+      bodyLab.appendChild(body);
+      var note = el("span", "snd-meta");
+      var bar = el("p", "snd-actions");
+      var save = function (payload, done) {
+        payload.action = "edit";
+        payload.to = l.to;
+        note.textContent = "Saving…";
+        post(payload).then(function (s) { l.edit = s.edit; done(); note.textContent = "Saved."; countLetters(); }).catch(function (e) { note.textContent = "Not saved: " + e.message; });
+      };
+      tick.onchange = function () {
+        save({ ok: tick.checked }, function () { li.className = tick.checked ? "ticked" : ""; });
+      };
+      bar.appendChild(btn("Save my version", function () {
+        save({ ok: tick.checked, subject: subj.value === l.subject ? "" : subj.value, bodyText: body.value === l.bodyText ? "" : body.value },
+          function () { badge.hidden = !(l.edit && (l.edit.subject || l.edit.bodyText)); });
+      }));
+      bar.appendChild(btn("Back to the generated letter", function () {
+        save({ subject: "", bodyText: "" }, function () { subj.value = l.subject; body.value = l.bodyText; badge.hidden = true; });
+      }));
+      bar.appendChild(note);
+      more.appendChild(subjLab);
+      more.appendChild(bodyLab);
+      more.appendChild(bar);
+      li.appendChild(more);
+      ol.appendChild(li);
+    });
+    if (!letters.length) ol.appendChild(el("li", "", "No ready letter in your places yet. Add places above, or wait for the next scrape."));
+    countLetters();
   }
 
   function show(s) {
@@ -225,11 +315,13 @@ export const SENDER_TAB_SCRIPT = `
     $("snd-cap").value = st.DAILY_CAP;
     $("snd-pause").value = st.PAUSE_UNTIL;
     document.querySelector('input[name=snd-mode][value="' + s.dry + '"]').checked = true;
+    $("snd-tick").checked = st.TICK_TO_SEND !== "false";
     var state = $("snd-state");
     state.className = "snd-state" + (s.dry ? "" : " real");
     state.textContent = (s.dry ? "Practice mode: drafts only." : "REAL mode: emails are sent.") +
       (st.PAUSE_UNTIL ? " Paused until " + st.PAUSE_UNTIL + "." : "") +
-      " Today " + s.today + " of " + s.cap + ". Next run: " + s.next + " letters, out of " + s.waiting + " ready.";
+      " Today " + s.today + " of " + s.cap + ". Next run: " + s.next + " letters, out of " + s.waiting + " ready" +
+      (st.TICK_TO_SEND !== "false" ? " (" + s.ticked + " ticked)." : ".");
   }
 
   $("snd-add").onchange = function () {
@@ -254,13 +346,16 @@ export const SENDER_TAB_SCRIPT = `
       ONLY_TARGETS: String($("snd-only").checked),
       DAILY_CAP: $("snd-cap").value,
       PAUSE_UNTIL: $("snd-pause").value,
-      DRY_RUN: real ? "false" : "true"
+      DRY_RUN: real ? "false" : "true",
+      TICK_TO_SEND: String($("snd-tick").checked)
     });
   };
+  $("snd-load").onclick = loadLetters;
   $("snd-forget").onclick = function () {
     try { localStorage.removeItem(KEY); } catch (err) { /* nothing stored */ }
     conn = {};
     $("snd-main").hidden = true;
+    $("snd-letters-box").hidden = true;
     $("snd-connect").hidden = false;
     msg("Forgotten in this browser.");
   };
