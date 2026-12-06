@@ -108,6 +108,8 @@ async function main() {
     }
   }
   const todo = [...want].slice(0, limit);
+  // The reading takes an hour or more; holding jobs.db open that long blocks git pulls.
+  closeDb();
   log.step(`${todo.length} schools to read for a mission, vision or values line`);
   let n = 0;
   await mapLimit(todo, 6, async ([key, website]) => {
@@ -125,7 +127,6 @@ async function main() {
   const path = `data/facts-inbox/values-${new Date().toISOString().slice(0, 10)}.csv`;
   writeFileSync(path, ["school_key,type,quote,url", ...rows.map((f) => [f.key, f.type, f.quote, f.url].map(q).join(","))].join("\n") + "\n", "utf8");
   log.ok(`${found.length} found, ${rows.length} unique -> ${path}  (import-facts checks each one again)`);
-  closeDb();
 }
 
 // Run only as a script, so the tests can import valueAfterHeading.
