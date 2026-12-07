@@ -1,0 +1,208 @@
+{
+  "//": "Head candidates checked on the school's own pages and not confirmed. npm run verify-name -- --not \"school\" \"Name\" --why \"…\"",
+  "names": {
+    "high-school-affiliated-to-beijing-normal-university|china": [
+      {
+        "name": "Li Min",
+        "checkedOn": "2026-12-07",
+        "why": "named only in a 2015 news item"
+      }
+    ],
+    "kunming-international-academy|china": [
+      {
+        "name": "Neil Campbell",
+        "checkedOn": "2026-12-07",
+        "why": "Assistant Secondary Principal"
+      }
+    ],
+    "wellington-college-china|china": [
+      {
+        "name": "Hong Kong",
+        "checkedOn": "2026-12-07",
+        "why": "not a name, read off a third-party site"
+      }
+    ],
+    "guangzhou-huamei-international-school|china": [
+      {
+        "name": "Bao Chengzhong",
+        "checkedOn": "2026-12-07",
+        "why": "principal of the main campus only"
+      }
+    ],
+    "huz-deutsche-schule-shenyang|china": [
+      {
+        "name": "Michael Lingk",
+        "checkedOn": "2026-12-07",
+        "why": "two people listed as Principal"
+      }
+    ],
+    "beijing-national-day-school-international-department|china": [
+      {
+        "name": "Li Jinchu",
+        "checkedOn": "2026-12-07",
+        "why": "past principal, on the history page"
+      }
+    ],
+    "hiba-academy|china": [
+      {
+        "name": "Charlotte Knight-Benjafield",
+        "checkedOn": "2026-12-07",
+        "why": "Principal of the Early Years campus"
+      }
+    ],
+    "shanghai-hd-bilingual-school|china": [
+      {
+        "name": "Mary Feng",
+        "checkedOn": "2026-12-07",
+        "why": "Principal of the kindergarten"
+      }
+    ],
+    "shanghai-united-international-school|china": [
+      {
+        "name": "Rick Spadafora",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "yew-wah-international-education-school-shanghai-gubei|china": [
+      {
+        "name": "Richard Zhang",
+        "checkedOn": "2026-12-07",
+        "why": "Regional Executive Principal, above the school's co-principals"
+      }
+    ],
+    "yew-wah-international-education-school-shanghai-lingang|china": [
+      {
+        "name": "Damien Hehir",
+        "checkedOn": "2026-12-07",
+        "why": "Regional Executive Principal, above the school's co-principals"
+      }
+    ],
+    "wellington-college-international-shanghai|china": [
+      {
+        "name": "Charlotte Knight-Benjafield",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "chongqing-fudi-yew-wah-international-education-kindergarten-ywiek|china": [
+      {
+        "name": "Tracy Yang",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "chongqing-rongke-yew-wah-international-education-kindergarten-ywiek|china": [
+      {
+        "name": "Jessie Wang",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "xi-an-international-school|china": [
+      {
+        "name": "Brittainy Harris",
+        "checkedOn": "2026-12-07",
+        "why": "a Head of School and a Principal are both listed"
+      }
+    ],
+    "wuhan-britain-china-school|china": [
+      {
+        "name": "Alan Laine",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "ningbo-huamao-international-school|china": [
+      {
+        "name": "Ally Cao",
+        "checkedOn": "2026-12-07",
+        "why": "principal of the senior high school only"
+      }
+    ],
+    "chiway-bilingual-school-xiamen|china": [
+      {
+        "name": "Geng Hong",
+        "checkedOn": "2026-12-07",
+        "why": "principal of the national high school only"
+      }
+    ],
+    "international-school-sanya|china": [
+      {
+        "name": "Xing Qingsheng",
+        "checkedOn": "2026-12-07",
+        "why": "general principal of the group"
+      }
+    ],
+    "transpace-changchun-foreign-language-school|china": [
+      {
+        "name": "Coco Fan",
+        "checkedOn": "2026-12-07",
+        "why": "named only on a third-party site"
+      }
+    ],
+    "king-s-college-international-school-wuxi|china": [
+      {
+        "name": "Zhengjing Dong",
+        "checkedOn": "2026-12-07",
+        "why": "three principals listed"
+      }
+    ],
+    "nanjing-international-school-nis|china": [
+      {
+        "name": "Laurie Mclellan",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "nishimachi-international-school|japan": [
+      {
+        "name": "Owain Phillips",
+        "checkedOn": "2026-12-07",
+        "why": "a new Head of School starts in 2026-27"
+      }
+    ],
+    "northbridge-international-school-cambodia-nisc|cambodia": [
+      {
+        "name": "Christopher Short",
+        "checkedOn": "2026-12-07",
+        "why": "named only on the group's page"
+      }
+    ],
+    "dyatmika-school|indonesia": [
+      {
+        "name": "Pak Jonathan",
+        "checkedOn": "2026-12-07",
+        "why": "no surname given"
+      }
+    ],
+    "international-school-at-parkcity|malaysia": [
+      {
+        "name": "Tom Keenan",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "pbiss-international-school|thailand": [
+      {
+        "name": "Chris Brewer",
+        "checkedOn": "2026-12-07",
+        "why": "named only in a job advert"
+      }
+    ],
+    "etonhouse-international-school-orchard|singapore": [
+      {
+        "name": "Justin Lobsey",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ],
+    "ucsi-international-school-kuala-lumpur|malaysia": [
+      {
+        "name": "Larry Sinclair",
+        "checkedOn": "2026-12-07",
+        "why": "not found on the school's pages"
+      }
+    ]
+  }
+}

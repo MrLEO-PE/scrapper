@@ -95,6 +95,29 @@ export function recordVerified(schoolKey: string, name: string, source?: string,
   return entry;
 }
 
+/**
+ * Candidates a person checked on the school's own pages and did not confirm (a deputy, a past head,
+ * menu text, nowhere on the page). Such a candidate is not used, so the letter greets the team and
+ * nobody is asked to check the same name again.
+ */
+export const REJECTED_PATH = process.env.SCRAPPER_REJECTED_NAMES || join(process.cwd(), "config", "rejected-names.json");
+
+export function loadRejected(path: string = REJECTED_PATH): Record<string, { name: string; checkedOn: string; why: string }[]> {
+  try { return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { names: Record<string, { name: string; checkedOn: string; why: string }[]> }).names ?? {} : {}; } catch { return {}; }
+}
+
+export function isRejected(schoolKey: string | undefined, name: string, path: string = REJECTED_PATH): boolean {
+  const n = name.trim().toLowerCase();
+  return !!schoolKey && (loadRejected(path)[schoolKey] ?? []).some((r) => r.name.trim().toLowerCase() === n);
+}
+
+export function recordRejected(schoolKey: string, name: string, why: string, path: string = REJECTED_PATH): void {
+  const names = loadRejected(path);
+  const list = (names[schoolKey] ?? []).filter((r) => r.name.trim().toLowerCase() !== name.trim().toLowerCase());
+  names[schoolKey] = [...list, { name: name.trim(), checkedOn: new Date().toISOString().slice(0, 10), why }];
+  writeFileSync(path, JSON.stringify({ "//": "Head candidates checked on the school's own pages and not confirmed. npm run verify-name -- --not \"school\" \"Name\" --why \"…\"", names }, null, 2) + "\n");
+}
+
 export function forgetVerified(schoolKey: string, path: string = VERIFIED_PATH): boolean {
   const names = { ...loadVerified(path) };
   if (!(schoolKey in names)) return false;

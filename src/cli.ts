@@ -47,7 +47,7 @@ import {
 import { closeDb, dedupeSchools, getSchools, queryJobs, rerankCountries } from "./store/db.ts";
 import { readLedger } from "./ledger.ts";
 import { checkHealth, healthMarkdown, problems } from "./health.ts";
-import { forgetVerified, loadVerified, recordVerified } from "./export/verifiednames.ts";
+import { forgetVerified, loadVerified, recordRejected, recordVerified } from "./export/verifiednames.ts";
 import { principalFor } from "./export/factsource.ts";
 import { needsCheckMarkdown, writeReadyQueue } from "./export/readyqueue.ts";
 import { importFacts } from "./importfacts.ts";
@@ -346,6 +346,7 @@ USAGE
   npm run track                      your pipeline + what closes soon
   npm run mark-sent -- a@b.com       permanently record an address as emailed today
   npm run verify-name                list principals to confirm; confirm one with: verify-name -- "school" "Name"
+                                     or drop a wrong one: verify-name -- --reject "school" "Name" --why "…"
   npm run import-marks -- marks.json make the site's applied / not-interested marks permanent
   npm run alerts                     list roles worth acting on now
   npm run health                     did every source return what it usually does?
@@ -811,6 +812,17 @@ async function main(): Promise<void> {
         const hit = find(forget);
         if (hit.length !== 1) { log.error(hit.length ? `${hit.length} schools match "${forget}" — be more specific` : `no school matches "${forget}"`); process.exitCode = 1; break; }
         log.ok(forgetVerified(hit[0]!.school_key) ? `no longer confirmed: ${hit[0]!.name}` : `${hit[0]!.name} had no confirmed name`);
+        break;
+      }
+
+      // Checked on the school's own pages and not the head: stop using and flagging that candidate.
+      const reject = str(args, "reject");
+      if (reject) {
+        const hit = find(reject);
+        const name = args.positional.join(" ").trim();
+        if (hit.length !== 1 || !name) { log.error(!name ? 'give the name: verify-name -- --reject "school" "Name" --why "…"' : hit.length ? `${hit.length} schools match "${reject}" — use the key` : `no school matches "${reject}"`); process.exitCode = 1; break; }
+        recordRejected(hit[0]!.school_key, name, str(args, "why") ?? "not confirmed on the school's own pages");
+        log.ok(`not used: ${name} — ${hit[0]!.name}; the letter greets the team`);
         break;
       }
 

@@ -12,7 +12,7 @@
 
 import type { SchoolRow } from "../store/db.ts";
 import { cleanPersonName } from "../enrich/personname.ts";
-import { expiredFor, verifiedFor } from "./verifiednames.ts";
+import { expiredFor, isRejected, verifiedFor } from "./verifiednames.ts";
 
 /** "verified" is the only kind a letter greets by name; the rest are candidates a person has not yet confirmed. */
 export type PrincipalSourceKind = "verified" | "school-page" | "advert" | "unknown";
@@ -64,8 +64,9 @@ export function principalFor(s: Pick<SchoolRow, "principal" | "provenance_json" 
   if (verified) {
     return { principal: verified.name, principalSource: { kind: "verified" as const, where: verified.source, seenAt: verified.verifiedOn } };
   }
-  // A candidate is cleaned of menu words, but it is still not confirmed.
-  const candidate = cleanPersonName(s.principal, s.name);
+  // A candidate is cleaned of menu words, but it is still not confirmed. One a person checked and rejected is dropped.
+  const cleaned = cleanPersonName(s.principal, s.name);
+  const candidate = cleaned && !isRejected(s.school_key, cleaned) ? cleaned : null;
   const expired = expiredFor(s.school_key);
   return {
     principal: candidate,

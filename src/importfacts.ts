@@ -103,10 +103,12 @@ export async function importFacts(files: string[], apply: boolean): Promise<void
     parseCsv(readFileSync(f, "utf8")).slice(1).map(([key, type, quote, url]) => ({ key: key ?? "", type: type ?? "", quote: quote ?? "", url: url ?? "" })));
   const db = getDb();
   db.exec("PRAGMA busy_timeout = 30000");
-  const school = db.prepare("SELECT name, school_hook, provenance_json FROM schools WHERE school_key = ?");
+  const school = db.prepare("SELECT name, school_hook, pe_hook, provenance_json FROM schools WHERE school_key = ?");
   // A value the school states itself outranks an accreditation or a founding year, so it replaces them.
   const override = db.prepare("UPDATE schools SET school_hook = ?, provenance_json = ? WHERE school_key = ?");
   const write = db.prepare("UPDATE schools SET school_hook = ?, provenance_json = ? WHERE school_key = ? AND COALESCE(school_hook,'') = ''");
+  // A league replaces a weaker PE fact; the check before it keeps any league or sports programme.
+  const writePe = db.prepare("UPDATE schools SET pe_hook = ?, provenance_json = ? WHERE school_key = ?");
 
   const report: string[] = ["status,school_key,hook,reason,quote,url"];
   const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
@@ -159,6 +161,22 @@ export async function importFacts(files: string[], apply: boolean): Promise<void
       done.add(r.key);
       note(apply ? "imported" : "would-import", shook, "");
       log.plain(`  ${s.name}  ${shook}`);
+      continue;
+    }
+    if (r.type === "league") {
+      // A sports league the school's teams play in, named exactly as on its own page.
+      const name = r.quote.trim().replace(/^the\s+/i, "").replace(/[.\s]+$/, "");
+      if (!/^[A-Z][A-Za-z&'’ -]{3,70}$/.test(name) || !/\b(?:league|conference|association|ACAMIS)\b/i.test(name) || /\b(?:academic|debate|model united|maths?|science|poetry|music|arts?)\b/i.test(name)) { note("review", "", "not a sports league name"); continue; }
+      const phook = `competing in the ${name}`;
+      // It replaces a weaker PE fact (a facility, a list of activities), never another league or sports programme.
+      if (/^(?:competing in|your sports programme)/.test((s as { pe_hook?: string | null }).pe_hook ?? "")) { note("skipped", phook, "school already has a league or sports programme"); continue; }
+      if (!(await onPage(r.url, name))) { note("rejected", phook, "league not found on the cited page"); continue; }
+      if (apply) {
+        const prov = { ...(s.provenance_json ? JSON.parse(s.provenance_json) : {}), peHook: { confidence: 0.9, source: `school's own page, ${r.url}` } };
+        writePe.run(phook, JSON.stringify(prov), r.key);
+      }
+      note(apply ? "imported" : "would-import", phook, "");
+      log.plain(`  ${s.name}  ${phook}`);
       continue;
     }
     if (r.type === "pe") { note("review", "", "PE fact: not auto-imported, read it yourself"); continue; }
