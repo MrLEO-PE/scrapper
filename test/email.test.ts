@@ -232,7 +232,7 @@ test("a league the school's teams play in reads as a sentence, answered with my 
 test("a school with no reason of its own gets how I see PE, named for it; a facility gives way to it, a group gets 'your schools'", async () => {
   const { speculativeEmail, groupSpeculativeEmail: groupEmail } = await import("../src/export/email.ts");
   const none = speculativeEmail({ school: "Test School" });
-  assert.match(none.body, /I would bring to Test School what I bring to any school: clear expectations and assessment in every sport and year group\. I believe students grow/);
+  assert.match(none.body, /Assessment is at the heart of my PE teaching: students should know what is expected of them and see how they progress\. I believe students grow/);
   assert.equal(none.hookKind, "general");
   assert.equal(none.flags.length, 0);
   const pool = speculativeEmail({ school: "Test School", peHook: "the 25m swimming pool" });
@@ -240,9 +240,11 @@ test("a school with no reason of its own gets how I see PE, named for it; a faci
   assert.doesNotMatch(pool.body, /swimming pool/);
   const value = speculativeEmail({ school: "Test School", schoolHook: "states its mission as “To inspire every learner to lead”" });
   assert.equal(value.hookKind, "value");
-  assert.doesNotMatch(value.body, /what I bring to any school/);
+  assert.doesNotMatch(value.body, /Assessment is at the heart/);
   const g = groupEmail({ schools: ["A School", "B School"] });
-  assert.match(g.body, /I would bring to your schools what I bring to any school:/);
+  assert.match(g.body, /Assessment is at the heart of my PE teaching/);
+  // A letter must never let on that it goes to other schools.
+  for (const d of [none, pool, g]) assert.doesNotMatch(d.body, /\b(?:any|every|other) schools?\b/i);
 });
 
 test("a speculative letter can quote one duty from the school's recent PE advert, without applying to it", async () => {

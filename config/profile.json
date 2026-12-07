@@ -10,8 +10,8 @@
   "bulletsWhenNoHook": "",
   "valueBridge": "It is the same aim I bring to my PE teaching, with **online tools** that students and teachers use every day.",
   "noFactLine": "I believe students grow when they take responsibility for their own progress, and my **self-assessment app** puts them in charge of it.",
-  "//generalLine": "For a school with no line of its own (Leo, 2026-12-07: what I do and how I think, true in any school, led by assessment). Built only from lines already here and in the method sheet: clear expectations and assessment across sports and year groups, then noFactLine. {school} is the school's name, or 'your schools'.",
-  "generalLine": "I would bring to {school} what I bring to any school: clear expectations and assessment in every sport and year group. I believe students grow when they take responsibility for their own progress, and my **self-assessment app** puts them in charge of it.",
+  "//generalLine": "For a school with no line of its own (Leo, 2026-12-07): what I do and how I think, led by assessment. It must never say or hint that the letter goes to other schools ('any school', 'every school'). Built only from lines already here and in the method sheet: clear expectations and progress tracking, then noFactLine. {school} may be used for the school's name ('your schools' for a shared inbox).",
+  "generalLine": "Assessment is at the heart of my PE teaching: students should know what is expected of them and see how they progress. I believe students grow when they take responsibility for their own progress, and my **self-assessment app** puts them in charge of it.",
   "bullets": [
     {
       "key": "assessment",

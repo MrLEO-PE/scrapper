@@ -14,7 +14,7 @@ test("opens with the speculative line, then who I am, with no role named", () =>
   // No role named: it is an application for a PE Teacher position (Leo, 2026-12-07), then who I am.
   assert.match(d.body, /I am applying for a PE Teacher position at Harbour Pine International School\. I am a PE teacher with 8 years/);
   // A bare facility is no reason to want a school: how I see PE stands in for it.
-  assert.match(d.body, /I would bring to Harbour Pine International School what I bring to any school: clear expectations and assessment/);
+  assert.match(d.body, /Assessment is at the heart of my PE teaching: students should know what is expected of them and see how they progress\. I believe students grow/);
   assert.doesNotMatch(d.body, /25 metre pool/);
   assert.doesNotMatch(d.body, /writing speculatively|keep me in mind/);
 });
@@ -40,7 +40,7 @@ test("a league comes before a general school fact", () => {
 test("a founding year gives way to how I see PE", () => {
   const d = speculativeEmail({ school: "Harbour Pine", schoolHook: "was founded in 1974" });
   assert.doesNotMatch(d.body, /founded in 1974/);
-  assert.match(d.body, /I would bring to Harbour Pine what I bring to any school:/);
+  assert.match(d.body, /Assessment is at the heart of my PE teaching: students should know what is expected of them and see how they progress\. I believe students grow/);
 });
 
 test("leaves out the head's name rather than leaving a gap", () => {

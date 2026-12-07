@@ -64,7 +64,7 @@ export interface Profile {
   bulletsWhenNoHook: string;
   /** About me, never about the school: said when no fact about the school was found. */
   noFactLine?: string;
-  /** How I see PE in any school, named for this one ({school}): the line when the school gives no reason of its own. */
+  /** How I teach PE: the line when the school gives no reason of its own. Never hints at other schools. */
   generalLine?: string;
   /** After a school's own value when none of the themes fit it: a link that claims nothing specific. */
   valueBridge?: string;
@@ -308,7 +308,7 @@ export function buildLetter(i: LetterInputs): DraftEmail {
   const seeks = !group && schoolHook ? /^says on its careers page (.+)$/.exec(schoolHook) : null;
   // A league or sports programme says what the school does in PE; a facility or an age is no reason to want it.
   const strongPe = !!peHook && /^(?:competing in|your sports programme)\b/.test(peHook);
-  // No reason of the school's own: how I see PE in any school, named for this one. It is about me,
+  // No reason of the school's own: how I teach PE. It is about me,
   // so nothing in it can be wrong about the school.
   const general = profile.generalLine && (group || (!duty && !valueLine && !seeks && !strongPe))
     ? fill(profile.generalLine, { school: group ? "your schools" : schoolText })

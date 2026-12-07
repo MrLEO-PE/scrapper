@@ -28,7 +28,7 @@ test("follows the model's order and wording of subject, greeting and opening", (
   assert.equal(lines[0], "Dear Principal Anna Reyes and the HR Team,");
   assert.match(lines[2]!, /^I am applying for the Secondary PE Teacher position at Harbour Pine International School\. /);
   assert.match(lines[2]!, /8 years of experience/);
-  assert.match(d.body, /I would bring to Harbour Pine International School what I bring to any school: clear expectations and assessment in every sport and year group\./);
+  assert.match(d.body, /Assessment is at the heart of my PE teaching: students should know what is expected of them and see how they progress\. I believe students grow/);
   assert.match(d.body, /WHAT I WOULD BRING/);
   assert.match(d.body, /My contract ends in July 2027, so I can start in August 2027\./);
   assert.match(d.body, /Kind regards,\nLeo SEVIN\nCoordinator and Physical Education Teacher$/);
