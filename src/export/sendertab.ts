@@ -228,10 +228,13 @@ export const SENDER_TAB_SCRIPT = `
       .then(function (r) { return r.json(); })
       .then(function (s) { if (!s.ok) throw new Error(s.error || "the script said no"); return s; });
   }
-  function fail(e) { msg("Could not reach the script: " + e.message + ". Check the URL and secret, or redeploy the script."); }
+  function fail(e) {
+    $("snd-connect").hidden = false;
+    msg("Could not reach the script: " + e.message + ". Check the URL and secret, or redeploy the script.");
+  }
 
   function call(set) {
-    msg("Talking to your script…");
+    msg("Talking to your script… it takes about 10 seconds.");
     post({ action: "settings", set: set || {} })
       .then(function (s) {
         show(s);
@@ -394,6 +397,13 @@ export const SENDER_TAB_SCRIPT = `
     $("snd-connect").hidden = false;
     msg("Forgotten in this browser.");
   };
-  if (conn.url && conn.secret) call();
+  // A saved connection is used at once. The script takes several seconds to answer: keep the form
+  // hidden meanwhile, and filled, so it never looks forgotten (it shows again only if the call fails).
+  if (conn.url && conn.secret) {
+    $("snd-url").value = conn.url;
+    $("snd-secret").value = conn.secret;
+    $("snd-connect").hidden = true;
+    call();
+  }
 })();
 `;
