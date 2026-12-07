@@ -268,3 +268,13 @@ test("a careers-page line is quoted back as the school's own words", async () =>
   assert.match(d.body, /Your careers page says: “We are always looking for educators who will be good role models for all our students”\. /);
   assert.equal(d.hookKind, "seeks");
 });
+
+test("the closing links my calendar so a school can book a call", async () => {
+  const { speculativeEmail } = await import("../src/export/email.ts");
+  const { letterHtml } = await import("../src/export/readyqueue.ts");
+  const d = speculativeEmail({ school: "Test School" });
+  assert.match(d.body, /you can choose a time in my calendar: https:\/\/calendar\.google\.com\/calendar\/u\/0\/appointments\/schedules\/\S+$/m);
+  const html = letterHtml(d.marked);
+  assert.match(html, /<a href="https:\/\/calendar\.google\.com\/calendar\/u\/0\/appointments\/schedules\/[A-Za-z0-9_-]+">my calendar<\/a>\./);
+  assert.match(html, /<a href="https:\/\/mrleo-pe\.github\.io\/CV\/">my website<\/a>\./);
+});

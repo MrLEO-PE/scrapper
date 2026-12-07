@@ -35,7 +35,9 @@
   "availability": "My contract ends in July 2027, so I can start in **August 2027**.",
   "availableFrom": "2027-08",
   "websiteLine": "You can see my teaching style, videos and apps on {website}",
-  "closing": "I have attached my CV. Thank you for your time. I would welcome a short call to discuss how I could contribute to your PE department.",
+  "//calendar": "Leo's Google Calendar booking page (2026-12-07), so a school can pick a time for a call. Linked as 'my calendar' in the closing.",
+  "calendar": "https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ11Q0hKM7vBpK0yiiDR-LuG1bPSrLuwYa0ArmGAq8NLKKyOyT_Zzx2xGRr4KRUNXlhDS6f_kgG0",
+  "closing": "I have attached my CV. Thank you for your time. I would welcome a short call to discuss how I could contribute to your PE department; you can choose a time in {calendar}",
   "//qualifications": "What you can evidence, used only to flag what an advert asks for that you do not hold. `key` must be one from src/match/fit.ts.",
   "//qualifications-2026-12-06": "Added on Leo's word: secondary and primary PE, American and French curriculum, GCSE PE, sports coaching, co-curricular activities, swimming teaching (teaching it, not a certificate). Not held: IB (any programme), A Level PE, BTEC Sport, British National Curriculum.",
   "qualifications": [

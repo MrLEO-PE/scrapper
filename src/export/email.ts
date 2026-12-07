@@ -74,6 +74,8 @@ export interface Profile {
   availableFrom: string;
   websiteLine: string;
   closing: string;
+  /** My booking page; {calendar} in the closing becomes "my calendar", linked. */
+  calendar?: string;
   applyOpening: string;
   speculativeOpening: string;
   groupOpening: string;
@@ -358,7 +360,7 @@ export function buildLetter(i: LetterInputs): DraftEmail {
     "",
     `${profile.availability} ${fill(profile.websiteLine, { website: `${profile.websiteLabel}: ${profile.website}` })}`,
     "",
-    profile.closing,
+    fill(profile.closing, { calendar: `my calendar: ${profile.calendar ?? ""}` }),
     "",
     `${profile.signOff},`,
     profile.name,
