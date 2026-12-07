@@ -52,7 +52,9 @@ export function writtenRecently(r: Pick<Recipient, "lastSent">, now = Date.now()
 /** Why a recipient is not ready, or null when it is. */
 export function notReadyReason(r: Recipient): string | null {
   if (r.missing.length) return `no letter: ${r.missing.join("; ")}`;
-  if (r.flags.length) return `needs a check: ${r.flags[0]}`;
+  // An unconfirmed head's name is never used, and never holds a letter: it greets the Principal and HR Team (Leo, 2026-12-07).
+  const doubts = r.flags.filter((f) => !/^(?:possible principal|"[^"]+" was confirmed as principal)/.test(f));
+  if (doubts.length) return `needs a check: ${doubts[0]}`;
   // How I teach PE stands in when the school gives no reason of its own
   // (Leo, 2026-12-07). It says nothing about the school, so it holds no doubtful fact; flags still hold it.
   if (r.hookKind !== "general") {

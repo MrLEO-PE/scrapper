@@ -281,6 +281,38 @@ export async function searchForSite(name: string, country: string, city?: string
   return { urls: candidateSites(searchResults(provider, body)), ok: true };
 }
 
+/**
+ * A search whose results come back with each page's text (Tavily reads the page, PDFs and documents
+ * included), for finding what other pages publish about a school. One credit a search; ok is false
+ * when it could not run. Brave gives only a snippet per result.
+ */
+export async function searchPages(query: string): Promise<{ pages: { url: string; text: string }[]; ok: boolean }> {
+  const key = searchKey();
+  const provider = searchProvider(key);
+  if (!key || !provider) return { pages: [], ok: false };
+  await pace();
+  const req = searchRequest(provider, key, query);
+  if (provider === "tavily") {
+    const body = JSON.parse(String(req.init.body));
+    req.init.body = JSON.stringify({ ...body, include_raw_content: true, exclude_domains: ["linkedin.com", "facebook.com", "instagram.com", "tiktok.com", "youtube.com"] });
+  }
+  try {
+    const res = await fetch(req.url, { ...req.init, signal: AbortSignal.timeout(30000) });
+    if (!res.ok) {
+      log.warn(`${provider} search returned ${res.status}${res.status === 432 || res.status === 433 ? " — the plan's monthly searches are used up" : ""}`);
+      return { pages: [], ok: false };
+    }
+    const b = (await res.json()) as { results?: { url?: string; content?: string; raw_content?: string | null }[]; web?: { results?: { url?: string; description?: string }[] } };
+    const list = provider === "tavily"
+      ? (b.results ?? []).map((r) => ({ url: r.url ?? "", text: `${r.content ?? ""}\n${r.raw_content ?? ""}` }))
+      : (b.web?.results ?? []).map((r) => ({ url: r.url ?? "", text: r.description ?? "" }));
+    return { pages: list.filter((p) => p.url), ok: true };
+  } catch (err) {
+    log.debug(`search failed: ${(err as Error).message}`);
+    return { pages: [], ok: false };
+  }
+}
+
 function hostOfUrl(url: string | undefined): string | null {
   if (!url) return null;
   try {

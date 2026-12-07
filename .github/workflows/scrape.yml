@@ -127,6 +127,11 @@ jobs:
       # (src/valuescan.ts): well-paying schools first, then China, Vietnam,
       # Malaysia, Indonesia and the other target countries. The sentences land in the
       # facts inbox, so the next step checks each one word for word before it is used.
+      - name: Search the web for schools with no address
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node --experimental-strip-types --no-warnings src/emailsearch.ts --limit 10
+
       - name: Find the schools' own values
         continue-on-error: true
         timeout-minutes: 20
@@ -238,7 +243,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f data/jobs.db data/address-book.jsonl data/values-scan.jsonl
+          git add -f data/jobs.db data/address-book.jsonl data/values-scan.jsonl data/email-search.jsonl
           git add -A data/facts-inbox
 
           if git diff --staged --quiet; then

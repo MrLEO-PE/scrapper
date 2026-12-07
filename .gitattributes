@@ -4,3 +4,4 @@ data/sent-log.jsonl merge=union
 data/skip-log.jsonl merge=union
 data/applications.jsonl merge=union
 data/values-scan.jsonl merge=union
+data/email-search.jsonl merge=union

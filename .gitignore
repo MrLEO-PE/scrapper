@@ -6,6 +6,7 @@ data/*
 !data/inbox/
 !data/facts-inbox/
 !data/values-scan.jsonl
+!data/email-search.jsonl
 site/
 node_modules/
 *.log

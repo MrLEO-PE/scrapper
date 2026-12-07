@@ -26,7 +26,7 @@ test("an accreditation, an age or a bare facility is still not a reason, and a d
 test("a letter with how I see PE goes without a school fact; a doubt or a recent letter still holds it", () => {
   assert.equal(notReadyReason(r({ hookKind: "general", factQuality: "none" })), null);
   assert.equal(notReadyReason(r({ hookKind: "general", factQuality: "group" })), null);
-  assert.match(notReadyReason(r({ hookKind: "general", flags: ['possible principal "A B" is NOT used'] }))!, /^needs a check/);
+  assert.match(notReadyReason(r({ hookKind: "general", flags: ["advert wants a start in January 2027, but I am free from 2027-08"] }))!, /^needs a check/);
   assert.equal(notReadyReason(r({ hookKind: "general", lastSent: { date: new Date().toISOString() } } as Partial<Recipient>)), "already written to in the last two months");
 });
 
@@ -53,4 +53,10 @@ test("a school written to in the last two months waits; one written to before th
   assert.equal(writtenRecently({ lastSent: { email: "a@x.org", date: "2026-11-20", schools: [] } }, now), true);
   assert.equal(writtenRecently({ lastSent: { email: "a@x.org", date: "2026-09-20", schools: [] } }, now), false);
   assert.equal(writtenRecently({ lastSent: undefined }, now), false);
+});
+
+test("an unconfirmed head's name never holds a letter; another doubt still does", () => {
+  assert.equal(notReadyReason(r({ hookKind: "general", flags: ['possible principal "A B" (read from https://x.edu) is NOT used — not confirmed.'] })), null);
+  assert.equal(notReadyReason(r({ hookKind: "general", flags: ['"A B" was confirmed as principal here before, but that was over nine months ago'] })), null);
+  assert.match(notReadyReason(r({ hookKind: "general", flags: ['possible principal "A B" is NOT used', "advert asks for Duke of Edinburgh, which is not in my profile"] }))!, /Duke of Edinburgh/);
 });
