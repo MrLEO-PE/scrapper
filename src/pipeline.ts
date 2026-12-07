@@ -151,7 +151,7 @@ export async function runScrape(opts: ScrapeOptions): Promise<ScrapeSummary> {
   if (!sources.length) throw new Error(`no matching sources in: ${wanted.join(", ")}`);
 
   const runId = startRun("scrape");
-  const ctx = { fresh: !!opts.fresh, deep: !!opts.deep, maxJobs: opts.maxJobs ?? 0 };
+  const ctx = { fresh: !!opts.fresh, deep: !!opts.deep, maxJobs: opts.maxJobs ?? 0, partial: new Set<SourceId>() };
   const bySource: ScrapeSummary["bySource"] = {};
   const all: Job[] = [];
 
@@ -184,9 +184,7 @@ export async function runScrape(opts: ScrapeOptions): Promise<ScrapeSummary> {
   // that "succeeded" with nothing scanned is the same thing wearing a
   // different face: a board that has moved or changed its page reports 0
   // without erroring, and sweeping on that would close every role it carried.
-  const ranEnumerated = ENUMERATED.filter(
-    (id) => sources.some((s) => s.id === id) && !bySource[id]?.failed && (id === "mailalert" || (bySource[id]?.raw ?? 0) > 0),
-  );
+  const ranEnumerated = enumeratedThatRan(sources.map((s) => s.id), bySource, ctx.partial);
   const { stale, closed } = sweepMissing(runId, ranEnumerated);
   const expired = expirePastDeadline();
 
@@ -195,6 +193,16 @@ export async function runScrape(opts: ScrapeOptions): Promise<ScrapeSummary> {
   };
   finishRun(runId, { ...summary, http: { ...httpStats } });
   return summary;
+}
+
+/**
+ * The enumerating sources whose whole list was read this run, so a vacancy missing from them
+ * may be taken down: not failed, not empty, and not stopped early (a slow board cut short).
+ */
+export function enumeratedThatRan(ran: SourceId[], bySource: ScrapeSummary["bySource"], partial: Set<SourceId>): SourceId[] {
+  return ENUMERATED.filter(
+    (id) => ran.includes(id) && !bySource[id]?.failed && !partial.has(id) && (id === "mailalert" || (bySource[id]?.raw ?? 0) > 0),
+  );
 }
 
 function matchesTargets(job: Job, t: Targets): boolean {

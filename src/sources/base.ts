@@ -7,6 +7,8 @@ export interface ScrapeContext {
   maxJobs: number;
   /** Also fetch each vacancy's detail page for full text. Slower. */
   deep: boolean;
+  /** Sources that stopped before reading their whole list: what they missed is not taken as closed. */
+  partial?: Set<SourceId>;
 }
 
 export interface Source {

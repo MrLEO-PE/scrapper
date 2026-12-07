@@ -223,6 +223,10 @@ async function fetchDetail(job: RawJob, fresh: boolean): Promise<void> {
   }
 }
 
+/** TES can slow to a minute a page (2026-12-07: over two hours a run); past these, the run moves on. */
+const LIST_BUDGET_MS = 20 * 60_000;
+const DETAIL_BUDGET_MS = 15 * 60_000;
+
 export const tesSource: Source = {
   id: "tes",
   label: "TES Jobs",
@@ -230,12 +234,18 @@ export const tesSource: Source = {
 
   async collect(ctx: ScrapeContext): Promise<RawJob[]> {
     const byId = new Map<string, RawJob>();
+    const listStart = Date.now();
 
-    for (const probe of PROBES) {
+    probes: for (const probe of PROBES) {
       let page = 1;
       let totalPages = 1;
 
       do {
+        if (Date.now() - listStart > LIST_BUDGET_MS) {
+          log.warn(`tes: listing budget spent at ${probe.label} page ${page}; the rest waits for the next run`);
+          ctx.partial?.add("tes");
+          break probes;
+        }
         const res = await fetchJson<TesResponse>(buildUrl(probe, page), {
           fresh: ctx.fresh,
           soft: true,
@@ -244,6 +254,8 @@ export const tesSource: Source = {
         const data = res?.result?.data?.json;
         if (!data) {
           log.warn(`tes: no data for ${probe.label} page ${page}`);
+          // An unread page leaves the list incomplete: its vacancies are not taken as closed.
+          ctx.partial?.add("tes");
           break;
         }
         totalPages = data.totalPages || 1;
@@ -268,7 +280,12 @@ export const tesSource: Source = {
       const worthFetching = jobs.filter((j) => classify(j.title, j.description ?? "").isPe);
       log.info(`tes: fetching ${worthFetching.length} detail pages (of ${jobs.length})…`);
       let done = 0;
+      const detailStart = Date.now();
       for (const job of worthFetching) {
+        if (Date.now() - detailStart > DETAIL_BUDGET_MS) {
+          log.warn(`tes: detail budget spent after ${done} of ${worthFetching.length}; the rest keep their search snippet`);
+          break;
+        }
         await fetchDetail(job, ctx.fresh);
         if (++done % 10 === 0) log.debug(`tes: ${done}/${worthFetching.length} details`);
       }
