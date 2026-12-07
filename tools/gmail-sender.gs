@@ -59,7 +59,7 @@ function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === "sendDaily") ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger("sendDaily").timeBased().everyDays(1).atHour(8).create();
+  ScriptApp.newTrigger("sendDaily").timeBased().everyDays(1).atHour(6).create(); // 6am in the script's time zone: set it to Malaysia (GMT+8) in Project Settings
   logSheet_();
   GmailApp.getUserLabelByName(APPLIED_LABEL) || GmailApp.createLabel(APPLIED_LABEL);
   GmailApp.getUserLabelByName(DRAFT_LABEL) || GmailApp.createLabel(DRAFT_LABEL);

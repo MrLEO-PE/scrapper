@@ -238,7 +238,7 @@ export const SENDER_TAB_SCRIPT = `
     post({ action: "settings", set: set || {} })
       .then(function (s) {
         show(s);
-        msg(s.rejected.length ? "Not saved, not a valid value: " + s.rejected.join(", ") : set ? "Saved. The next run (8am) uses it." : "Connected.");
+        msg(s.rejected.length ? "Not saved, not a valid value: " + s.rejected.join(", ") : set ? "Saved. The next run (6am Malaysia time) uses it." : "Connected.");
         loadLetters();
       })
       .catch(fail);
