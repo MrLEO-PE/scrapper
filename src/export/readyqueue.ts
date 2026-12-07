@@ -15,6 +15,7 @@ import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
 import { byOrder, sendOrder } from "../match/payswell.ts";
 import { deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
+import { classifyEmail } from "../enrich/email.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
 export const SHEET_QUEUE_PATH = join(process.cwd(), "data", "sheet-queue.csv");
@@ -138,7 +139,9 @@ export async function writeReadyQueue(
   });
   // Top school first: the Gmail sender writes in this order within each destination you pick.
   const rank = (r: Recipient) => sendOrder({ ...r.schools[0]!, rankShare: r.rankShare });
-  recipients.sort((a, b) => byOrder(rank(a), rank(b)));
+  // A letter to an HR, careers or head's address goes before one to info@ or admissions@, where parents write (Leo, 2026-12-07).
+  const generalInbox = (r: Recipient) => (/^(?:careers|hr|principal)$/.test(classifyEmail(r.email, "", "").kind) ? 0 : 1);
+  recipients.sort((a, b) => generalInbox(a) - generalInbox(b) || byOrder(rank(a), rank(b)));
   const readyAll = recipients.filter((r) => !notReadyReason(r));
   const ready = readyAll.slice(0, limit);
   const cvOk = !!cvPath && existsSync(cvPath);

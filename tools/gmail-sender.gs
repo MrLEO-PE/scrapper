@@ -49,6 +49,16 @@ var HARD_STOP = 90; // a free Gmail account may send to about 100 recipients a d
 var RESEND_DAYS = 60;
 var APPLIED_LABEL = "Jobs/Applied";
 var DRAFT_LABEL = "Jobs/Draft";
+var REPLIED_LABEL = "Jobs/Replied";
+// Sends are spread over the morning, one run an hour, a share of the day each (Leo, 2026-12-07); the
+// day's summary goes with the last run. Hours in the script's time zone (Malaysia).
+var FIRST_HOUR = 6;
+var LAST_HOUR = 11;
+// One polite follow-up, 10 to 14 days after the letter, when nobody answered (Leo, 2026-12-07). Never a second.
+var FOLLOW_UP_FROM_DAYS = 10;
+var FOLLOW_UP_TO_DAYS = 14;
+var CALENDAR_URL = "https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ11Q0hKM7vBpK0yiiDR-LuG1bPSrLuwYa0ArmGAq8NLKKyOyT_Zzx2xGRr4KRUNXlhDS6f_kgG0";
+var SIGNATURE = ["Kind regards,", "Leo SEVIN", "Coordinator and Physical Education Teacher"];
 var LOG_NAME = "Jobs sender log";
 var QUEUE_NAME = "jobs-sender-queue.json";
 var EDITS_NAME = "jobs-sender-edits.json";
@@ -59,7 +69,8 @@ function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === "sendDaily") ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger("sendDaily").timeBased().everyDays(1).atHour(6).create(); // 6am in the script's time zone: set it to Malaysia (GMT+8) in Project Settings
+  // Every hour; sendDaily itself acts only from FIRST_HOUR to LAST_HOUR in the script's time zone (set it to Malaysia, GMT+8, in Project Settings).
+  ScriptApp.newTrigger("sendDaily").timeBased().everyHours(1).create();
   logSheet_();
   GmailApp.getUserLabelByName(APPLIED_LABEL) || GmailApp.createLabel(APPLIED_LABEL);
   GmailApp.getUserLabelByName(DRAFT_LABEL) || GmailApp.createLabel(DRAFT_LABEL);
@@ -127,7 +138,12 @@ function doPost(e) {
 function sendDaily() {
   var p = PropertiesService.getScriptProperties().getProperties();
   var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
-  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var tz = Session.getScriptTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+  var hour = Number(Utilities.formatDate(new Date(), tz, "H"));
+  if (hour < FIRST_HOUR || hour > LAST_HOUR) return console.log("outside the sending hours");
+  var last = hour === LAST_HOUR;
+  var me = Session.getEffectiveUser().getEmail().toLowerCase();
   var lines = [];
   var errors = [];
   // A holiday pause is quiet: no summary every morning to say nothing happened.
@@ -146,11 +162,28 @@ function sendDaily() {
   var t = targets_(p);
   // Every letter that may go, top school first within each destination; today's number is taken from the top.
   var candidates = pickLetters_(applyEdits_(queue, edits, tickOnly_(p)), done, t, 1e6);
-  var budget = Math.max(0, room);
+  // This hour's share of what is left today: the rest goes in the runs still to come.
+  var budget = Math.max(0, Math.ceil(room / (LAST_HOUR - hour + 1)));
 
   var cv = null;
   try { cv = p.CV_FILE_ID ? DriveApp.getFileById(p.CV_FILE_ID).getBlob() : null; } catch (err) { cv = null; }
-  if (!cv && !dry) return summary_(p, dry, "nothing sent: CV_FILE_ID is missing or the file cannot be opened", [], []);
+  if (!cv && !dry) return last ? summary_(p, dry, "nothing sent: CV_FILE_ID is missing or the file cannot be opened", [], []) : null;
+
+  // Follow-ups first, inside the same daily number: one each, 10 to 14 days on, when nobody answered.
+  if (!dry) {
+    followUpsDue_(normalRows_(sheet, tz), today, bounced).slice(0, budget).forEach(function (f) {
+      if (answered_(f.email, me)) return;
+      sheet.appendRow([today, f.email, f.school, "Re: " + f.subject, "followup", ""]);
+      var row = sheet.getLastRow();
+      try {
+        GmailApp.sendEmail(f.email, "Re: " + f.subject, followUpText_(f, false), { htmlBody: followUpText_(f, true), attachments: [cv] });
+        budget--;
+      } catch (err) {
+        sheet.getRange(row, 5, 1, 2).setValues([["error", String(err).slice(0, 200)]]);
+        errors.push(f.email + " (follow-up): " + err);
+      }
+    });
+  }
 
   var label = GmailApp.getUserLabelByName(dry ? DRAFT_LABEL : APPLIED_LABEL) || GmailApp.createLabel(dry ? DRAFT_LABEL : APPLIED_LABEL);
   var left = {};
@@ -187,10 +220,20 @@ function sendDaily() {
   }
 
   if (!dry && lines.length && !p.FIRST_SEND_DATE) PropertiesService.getScriptProperties().setProperty("FIRST_SEND_DATE", today);
-  var notes = finished_(p, t, left, readQueue_(p, "toWrite"), done);
+  if (!last) return console.log(lines.length + " sent this hour");
+
+  // The day's summary, once, with the last run: answers first, then the whole morning's sends.
+  var day = normalRows_(sheet, tz).filter(function (r) { return r[0] === today; });
+  var replies = newReplies_(me);
+  var notes = replies.length ? ["ANSWERS (labelled " + REPLIED_LABEL + "), reply to them first:"].concat(replies.map(function (r) { return "- " + r; }), [""]) : [];
+  notes = notes.concat(finished_(p, t, left, readQueue_(p, "toWrite"), done));
+  var nf = day.filter(function (r) { return r[4] === "followup" && !r[5]; }).length;
+  if (nf) notes.push(nf + " follow-up" + (nf > 1 ? "s" : "") + " sent to schools that had not answered after " + FOLLOW_UP_FROM_DAYS + " days.");
   var nb = Object.keys(bounced).length;
   if (nb) notes.push(nb + " address" + (nb > 1 ? "es" : "") + " bounced in the last " + RESEND_DAYS + " days: those schools count as not written, and get the letter at another address once one is found.");
-  return summary_(p, dry, null, lines, errors, notes);
+  var sentToday = day.filter(function (r) { return r[4] === (dry ? "draft" : "sent") && !r[5]; }).map(function (r) { return r[2] || r[1]; });
+  var errorsToday = day.filter(function (r) { return r[4] === "error"; }).map(function (r) { return r[1] + ": " + r[5]; });
+  return summary_(p, dry, null, sentToday, errorsToday, notes);
 }
 
 /** One line per destination you picked that has no ready letter left, saying what happens next. */
@@ -253,7 +296,77 @@ function bouncedAddresses_() {
   return out;
 }
 
+/** The log's rows with their date as yyyy-MM-dd: [date, email, schools, subject, status, note]. */
+function normalRows_(sheet, tz) {
+  return sheet.getDataRange().getValues().slice(1).map(function (r) {
+    return [r[0] instanceof Date ? Utilities.formatDate(r[0], tz, "yyyy-MM-dd") : String(r[0] || ""), String(r[1] || "").toLowerCase(), String(r[2] || ""), String(r[3] || ""), String(r[4] || ""), String(r[5] || "")];
+  });
+}
+
+/** Whether a person at the school wrote back: in the letter's thread, or from that address. Automatic replies and bounces are not answers. */
+function answered_(email, me) {
+  var threads = GmailApp.search("in:sent to:" + email + " newer_than:30d", 0, 3).concat(GmailApp.search("from:" + email + " newer_than:30d", 0, 3));
+  return threads.some(function (th) {
+    return th.getMessages().some(function (m) {
+      var from = addresses_(m.getFrom())[0] || "";
+      return from !== me && replyKind_(from, m.getSubject()) === "reply";
+    });
+  });
+}
+
+/** Answers that came in over the last day to your applications, each thread labelled Jobs/Replied: "Sender: subject". */
+function newReplies_(me) {
+  var label = GmailApp.getUserLabelByName(REPLIED_LABEL) || GmailApp.createLabel(REPLIED_LABEL);
+  var since = new Date(Date.now() - 86400000);
+  var out = [];
+  GmailApp.search("subject:(Leo Sevin) -from:me newer_than:2d", 0, 100).forEach(function (th) {
+    var answer = th.getMessages().filter(function (m) {
+      var from = addresses_(m.getFrom())[0] || "";
+      return from !== me && m.getDate() >= since && replyKind_(from, m.getSubject()) === "reply";
+    })[0];
+    if (!answer) return;
+    th.addLabel(label);
+    out.push(answer.getFrom() + ": " + th.getFirstMessageSubject());
+  });
+  return out;
+}
+
 // --- pure helpers (tested in test/gmail-sender.test.ts) ---------------------
+
+/**
+ * The letters due their one follow-up today: sent (not skipped) FOLLOW_UP_FROM_DAYS to FOLLOW_UP_TO_DAYS
+ * days ago, never followed up, not bounced; oldest first. rows: [date, email, schools, subject, status, note].
+ */
+function followUpsDue_(rows, today, bounced) {
+  var followed = {};
+  rows.forEach(function (r) { if (r[4] === "followup") followed[r[1]] = true; });
+  var due = {};
+  rows.forEach(function (r) {
+    if (r[4] !== "sent" || r[5] || followed[r[1]] || bounced[r[1]] || due[r[1]]) return;
+    var days = Math.round((Date.parse(today) - Date.parse(r[0])) / 86400000);
+    if (days >= FOLLOW_UP_FROM_DAYS && days <= FOLLOW_UP_TO_DAYS) due[r[1]] = { email: r[1], school: r[2], subject: r[3], date: r[0] };
+  });
+  return Object.keys(due).map(function (k) { return due[k]; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+}
+
+/** The follow-up: short, the post and the date of the letter, the CV again, the calendar link. */
+function followUpText_(f, html) {
+  var role = (/Application:\s*(.+?)\s+—\s+/.exec(f.subject) || [])[1] || "PE Teacher";
+  var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var d = f.date.split("-");
+  var when = Number(d[2]) + " " + months[Number(d[1]) - 1];
+  var school = String(f.school || "").split(" / ")[0] || "your school";
+  var paras = [
+    "Dear Principal and the HR Team,",
+    "I am following up on my application for the " + role + " position at " + school + ", sent on " + when + ". I remain very interested in joining your PE department, and I have attached my CV again for convenience.",
+    html ? 'If a short call would help, you can choose a time in <a href="' + CALENDAR_URL + '">my calendar</a>.' : "If a short call would help, you can choose a time in my calendar: " + CALENDAR_URL,
+    SIGNATURE.join(html ? "<br>" : "\n"),
+  ];
+  if (!html) return paras.join("\n\n");
+  var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">' +
+    paras.map(function (p, i) { return "<p>" + (i === 2 || i === 3 ? p : esc(p)) + "</p>"; }).join("") + "</div>";
+}
 
 /** Who a bounce notice says was not reached: its X-Failed-Recipients header, or failing that the notice's own words. */
 function failedRecipients_(header, body) {
@@ -492,7 +605,7 @@ function loggedEmails_(sheet, withDrafts) {
 function countToday_(sheet, today, dry) {
   return sheet.getDataRange().getValues().slice(1).filter(function (r) {
     var day = r[0] instanceof Date ? Utilities.formatDate(r[0], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(r[0]);
-    return day === today && r[4] === (dry ? "draft" : "sent") && !r[5];
+    return day === today && (r[4] === (dry ? "draft" : "sent") || (!dry && r[4] === "followup")) && !r[5];
   }).length;
 }
 

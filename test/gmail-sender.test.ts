@@ -151,3 +151,22 @@ test("a bounce notice names who was not reached; a bounced address is passed ove
   assert.equal(gs.nextAddress_("hr@gone.edu", [], { "hr@gone.edu": true }), null);
   assert.equal(gs.nextAddress_("hr@ok.edu", ["x@y.edu"], {}), "hr@ok.edu");
 });
+
+test("one follow-up, 10 to 14 days after a letter that went, never twice, never to a bounced address", () => {
+  const rows = [
+    ["2026-12-01", "a@s.edu", "A School", "Leo Sevin — Application: PE Teacher — A School", "sent", ""],
+    ["2026-12-01", "b@s.edu", "B School", "x", "sent", ""],
+    ["2026-12-01", "b@s.edu", "B School", "Re: x", "followup", ""],
+    ["2026-12-01", "c@s.edu", "C School", "x", "sent", "already in Gmail Sent (c@s.edu), skipped"],
+    ["2026-12-01", "d@s.edu", "D School", "x", "sent", ""],
+    ["2026-12-05", "e@s.edu", "E School", "x", "sent", ""],
+    ["2026-11-20", "f@s.edu", "F School", "x", "sent", ""],
+  ];
+  const due = gs.followUpsDue_(rows, "2026-12-12", { "d@s.edu": true });
+  assert.deepEqual([...due].map((f: { email: string }) => f.email), ["a@s.edu"]);
+  const text = gs.followUpText_(due[0], false);
+  assert.match(text, /^Dear Principal and the HR Team,/);
+  assert.match(text, /my application for the PE Teacher position at A School, sent on 1 December\./);
+  assert.match(text, /my calendar: https:\/\/calendar\.google\.com\//);
+  assert.match(gs.followUpText_(due[0], true), /<a href="https:\/\/calendar\.google\.com\/[^"]+">my calendar<\/a>/);
+});
