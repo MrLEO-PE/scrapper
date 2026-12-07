@@ -165,7 +165,8 @@ async function main() {
   for (const r of buildRecipients([...all.values()])) {
     // A head's name waiting for a check is a separate gap: read the values now, so the letter is ready once the name is settled.
     const why = notReadyReason({ ...r, flags: r.flags.filter((f) => !/^(?:possible principal|")/.test(f)) }) ?? "";
-    if (writtenRecently(r) || r.skipped || !/^(?:no fact held|no value line)/.test(why)) continue;
+    // A letter carrying only the general line still wants the school's own line.
+    if (writtenRecently(r) || r.skipped || !(r.hookKind === "general" || /^(?:no fact held|no value line)/.test(why))) continue;
     for (const s of r.schools) {
       const row = all.get(s.school_key);
       if (row?.website && !isNeverFetch(row.website) && !done.has(s.school_key) && isTargetCountry(row.country, targets)) want.set(s.school_key, row);

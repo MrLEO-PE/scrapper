@@ -13,7 +13,9 @@ test("opens with the speculative line, then who I am, with no role named", () =>
   assert.equal(d.subject, "Leo Sevin — Application: PE Teacher — Harbour Pine International School");
   // The instructions: say it is an application for a PE position, then who I am.
   assert.match(d.body, /I am applying for a PE position at Harbour Pine International School\. I am a PE teacher with 8 years/);
-  assert.match(d.body, /I noticed the 25 metre pool\./);
+  // A bare facility is no reason to want a school: how I see PE stands in for it.
+  assert.match(d.body, /Three ideas guide my PE teaching, and I would bring them to Harbour Pine International School:/);
+  assert.doesNotMatch(d.body, /25 metre pool/);
   assert.doesNotMatch(d.body, /writing speculatively|keep me in mind/);
 });
 
@@ -29,15 +31,16 @@ test("a school fact is used only when one is held; accreditation and roll are ne
   assert.ok(d.body, "the letter is still written");
 });
 
-test("a PE fact comes before a general school fact", () => {
-  const d = speculativeEmail({ school: "Harbour Pine", peHook: "the sports hall", schoolHook: "was founded in 1974" });
-  assert.match(d.body, /I noticed the sports hall\./);
+test("a league comes before a general school fact", () => {
+  const d = speculativeEmail({ school: "Harbour Pine", peHook: "competing in the Harbour Schools League", schoolHook: "was founded in 1974" });
+  assert.match(d.body, /I noticed your teams compete in the Harbour Schools League\./);
   assert.doesNotMatch(d.body, /founded in 1974/);
 });
 
-test("a general school fact is said plainly, as a fact", () => {
+test("a founding year gives way to how I see PE", () => {
   const d = speculativeEmail({ school: "Harbour Pine", schoolHook: "was founded in 1974" });
-  assert.match(d.body, /Harbour Pine was founded in 1974\./);
+  assert.doesNotMatch(d.body, /founded in 1974/);
+  assert.match(d.body, /I would bring them to Harbour Pine:/);
 });
 
 test("leaves out the head's name rather than leaving a gap", () => {
@@ -79,8 +82,8 @@ test("the line after a school's own fact answers in kind: innovation, responsibi
   assert.equal(themeOf("a holistic, whole-child approach"), "holistic");
   assert.equal(themeOf("conceptual understanding and inquiry"), "understanding");
   assert.equal(themeOf("a 25 metre pool"), null);
-  const d = buildLetter({ schools: ["X"], peHook: "labs opened to primary students" });
-  assert.match(d.body, /I noticed labs opened to primary students\. I bring that spirit to PE/);
+  const d = buildLetter({ schools: ["X"], schoolHook: "states its mission as “labs opened to primary students”" });
+  assert.match(d.body, /I was drawn to your mission: “labs opened to primary students”\. I bring that spirit to PE/);
 });
 
 test("the letter is signed in full and the website is one link", () => {

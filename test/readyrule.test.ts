@@ -23,6 +23,13 @@ test("an accreditation, an age or a bare facility is still not a reason, and a d
   assert.match(notReadyReason(r({ hookKind: "advert", flags: ["advert asks for IB PYP, which is not in my profile"] }))!, /^needs a check/);
 });
 
+test("a letter with how I see PE goes without a school fact; a doubt or a recent letter still holds it", () => {
+  assert.equal(notReadyReason(r({ hookKind: "general", factQuality: "none" })), null);
+  assert.equal(notReadyReason(r({ hookKind: "general", factQuality: "group" })), null);
+  assert.match(notReadyReason(r({ hookKind: "general", flags: ['possible principal "A B" is NOT used'] }))!, /^needs a check/);
+  assert.equal(notReadyReason(r({ hookKind: "general", lastSent: { date: new Date().toISOString() } } as Partial<Recipient>)), "already written to in the last two months");
+});
+
 test("a letter waiting for your line gets the gap after its opening paragraph", () => {
   const body = withYourLine("Dear team,\n\nI am applying for a PE position.\n\nWHAT I WOULD BRING");
   assert.equal(body, `Dear team,\n\nI am applying for a PE position.\n\n${YOUR_LINE}\n\nWHAT I WOULD BRING`);

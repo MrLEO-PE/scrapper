@@ -64,6 +64,8 @@ export interface Profile {
   bulletsWhenNoHook: string;
   /** About me, never about the school: said when no fact about the school was found. */
   noFactLine?: string;
+  /** How I see PE in any school, named for this one ({school}): the line when the school gives no reason of its own. */
+  generalLine?: string;
   /** After a school's own value when none of the themes fit it: a link that claims nothing specific. */
   valueBridge?: string;
   bullets: Bullet[];
@@ -89,7 +91,7 @@ export interface DraftEmail {
   /** Things to check before sending. Never part of the body. */
   flags: string[];
   /** What the school-specific line rests on: a duty quoted from its advert, a value it states, a PE fact, another fact, or none. */
-  hookKind?: "advert" | "value" | "seeks" | "pe" | "school" | null;
+  hookKind?: "advert" | "value" | "seeks" | "pe" | "school" | "general" | null;
 }
 
 let cached: Profile | null = null;
@@ -304,7 +306,16 @@ export function buildLetter(i: LetterInputs): DraftEmail {
   const valueLine = !group && value ? `I was drawn to your ${value[1]}: ${value[2]}.` : null;
   // What the school's careers page says it looks for in teachers, quoted.
   const seeks = !group && schoolHook ? /^says on its careers page (.+)$/.exec(schoolHook) : null;
-  const hook = group
+  // A league or sports programme says what the school does in PE; a facility or an age is no reason to want it.
+  const strongPe = !!peHook && /^(?:competing in|your sports programme)\b/.test(peHook);
+  // No reason of the school's own: how I see PE in any school, named for this one. It is about me,
+  // so nothing in it can be wrong about the school.
+  const general = profile.generalLine && (group || (!duty && !valueLine && !seeks && !strongPe))
+    ? fill(profile.generalLine, { school: group ? "your schools" : schoolText })
+    : null;
+  const hook = general
+    ? general
+    : group
     ? null
     : duty
       ? `One line in your ${role ? "" : "recent PE "}advert stood out: "${duty.sentence}." ${profile.adBridges[duty.key]}`
@@ -354,7 +365,7 @@ export function buildLetter(i: LetterInputs): DraftEmail {
     ...(profile.title ? [profile.title] : []),
   ].join("\n");
 
-  const hookKind = group ? null : duty ? "advert" : valueLine ? "value" : seeks ? "seeks" : peHook ? "pe" : schoolHook ? "school" : null;
+  const hookKind = general ? "general" : group ? null : duty ? "advert" : valueLine ? "value" : seeks ? "seeks" : peHook ? "pe" : schoolHook ? "school" : null;
   return { body: plainOf(marked), marked, subject, missing: [], flags, hookKind };
 }
 // ---- the three kinds of letter -------------------------------------------

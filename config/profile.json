@@ -10,6 +10,8 @@
   "bulletsWhenNoHook": "",
   "valueBridge": "It is the same aim I bring to my PE teaching, with **online tools** that students and teachers use every day.",
   "noFactLine": "I believe students grow when they take responsibility for their own progress, and my **self-assessment app** puts them in charge of it.",
+  "//generalLine": "For a school with no line of its own (Leo, 2026-12-07: what I do and how I think, true in any school). Built only from lines already in this file: bridges.understanding, noFactLine, bridges.community. {school} is the school's name, or 'your schools'.",
+  "generalLine": "Three ideas guide my PE teaching, and I would bring them to {school}: students should understand why they move and train as they do, not only how; they grow when they take responsibility for their own progress, which my **self-assessment app** puts in their hands; and PE should bring students, teachers and parents together through house teams and school events.",
   "bullets": [
     {
       "key": "assessment",

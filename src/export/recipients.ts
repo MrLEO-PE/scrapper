@@ -56,7 +56,7 @@ export interface Recipient {
   contactName: string | null;
   factQuality: FactQuality;
   /** What the letter's school-specific line rests on (see DraftEmail.hookKind); null for a shared inbox or no line. */
-  hookKind: "advert" | "value" | "seeks" | "pe" | "school" | null;
+  hookKind: "advert" | "value" | "seeks" | "pe" | "school" | "general" | null;
   subject: string;
   body: string;
   /** The same letter with ** around the words that are bold, for the formatted copy. */
@@ -241,7 +241,7 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
         ...base,
         contactName: null,
         factQuality: "group",
-        hookKind: null,
+        hookKind: draft.hookKind ?? null,
         subject: draft.subject,
         body: draft.body,
         marked: draft.marked,

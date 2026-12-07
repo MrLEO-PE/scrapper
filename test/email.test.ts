@@ -226,7 +226,23 @@ test("a league the school's teams play in reads as a sentence, answered with my 
   assert.equal(d.hookKind, "pe");
   const n = speculativeEmail({ school: "Test School", peHook: "competing in the MESAC Academic Games" });
   assert.doesNotMatch(n.body, /Academic Games/);
-  assert.equal(n.hookKind, null);
+  assert.equal(n.hookKind, "general");
+});
+
+test("a school with no reason of its own gets how I see PE, named for it; a facility gives way to it, a group gets 'your schools'", async () => {
+  const { speculativeEmail, groupSpeculativeEmail: groupEmail } = await import("../src/export/email.ts");
+  const none = speculativeEmail({ school: "Test School" });
+  assert.match(none.body, /Three ideas guide my PE teaching, and I would bring them to Test School: students should understand why/);
+  assert.equal(none.hookKind, "general");
+  assert.equal(none.flags.length, 0);
+  const pool = speculativeEmail({ school: "Test School", peHook: "the 25m swimming pool" });
+  assert.equal(pool.hookKind, "general");
+  assert.doesNotMatch(pool.body, /swimming pool/);
+  const value = speculativeEmail({ school: "Test School", schoolHook: "states its mission as “To inspire every learner to lead”" });
+  assert.equal(value.hookKind, "value");
+  assert.doesNotMatch(value.body, /Three ideas/);
+  const g = groupEmail({ schools: ["A School", "B School"] });
+  assert.match(g.body, /I would bring them to your schools:/);
 });
 
 test("a speculative letter can quote one duty from the school's recent PE advert, without applying to it", async () => {
