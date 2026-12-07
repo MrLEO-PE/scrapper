@@ -141,3 +141,13 @@ test("inside a country your cities come first as a group, then the queue's order
   const t = { countries: ["china"], cities: ["beijing", "shanghai"], onlyTargets: false };
   assert.deepEqual(pick(q, {}, t, 10).map((l: any) => l.to), ["b1@x.org", "a1@x.org", "o1@x.org", "t1@x.org"]);
 });
+
+test("a bounce notice names who was not reached; a bounced address is passed over for the school's next one", () => {
+  assert.deepEqual([...gs.failedRecipients_("hr@gone.edu", "anything")], ["hr@gone.edu"]);
+  assert.deepEqual([...gs.failedRecipients_("", "Address not found\nYour message wasn't delivered to hr@gone.edu because the address couldn't be found.")], ["hr@gone.edu"]);
+  assert.deepEqual([...gs.failedRecipients_(null, "Final-Recipient: rfc822; jobs@old.cn\nAction: failed")], ["jobs@old.cn"]);
+  assert.deepEqual([...gs.failedRecipients_("", "Thank you, Leo, see you at careers@school.edu")], []);
+  assert.equal(gs.nextAddress_("hr@gone.edu", ["Info@School.edu"], { "hr@gone.edu": true }), "info@school.edu");
+  assert.equal(gs.nextAddress_("hr@gone.edu", [], { "hr@gone.edu": true }), null);
+  assert.equal(gs.nextAddress_("hr@ok.edu", ["x@y.edu"], {}), "hr@ok.edu");
+});

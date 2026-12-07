@@ -19,3 +19,10 @@ test("a domain that cannot take mail is dead; a slow lookup is not proof", async
   const dead = await deadMailDomains(["hr@good.edu", "x@nullmx.edu", "y@gone.edu", "z@slow.edu", "p@a.edu", "q@none.edu", "HR@Gone.edu"], fake);
   assert.deepEqual([...dead].sort(), ["gone.edu", "none.edu", "nullmx.edu"]);
 });
+
+test("a bounced address is passed over for the school's next one; none left means no letter", async () => {
+  const { usableAddress } = await import("../src/export/mailcheck.ts");
+  const bounced = new Set(["hr@gone.edu"]);
+  assert.equal(usableAddress("HR@gone.edu", ["info@school.edu"], (a) => bounced.has(a)), "info@school.edu");
+  assert.equal(usableAddress("hr@gone.edu", [], (a) => bounced.has(a)), null);
+});

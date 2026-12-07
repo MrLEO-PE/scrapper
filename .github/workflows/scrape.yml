@@ -171,6 +171,14 @@ jobs:
           rm -f "$RUNNER_TEMP/queue.json" data/ready-queue.json data/sheet-queue.csv
           if jq -e '.ok == true' "$RUNNER_TEMP/reply.json" > /dev/null; then
             echo "The Gmail sender took $(jq '.letters' "$RUNNER_TEMP/reply.json") letters."
+            # Addresses that bounced: the next queue passes them over and the web search looks for new ones.
+            # A count only in the log; the addresses are the schools' own published ones.
+            touch data/bounced.jsonl
+            before=$(wc -l < data/bounced.jsonl)
+            jq -r '(.bounced // [])[]' "$RUNNER_TEMP/reply.json" | while read -r a; do
+              grep -qF "\"$a\"" data/bounced.jsonl || jq -cn --arg e "$a" --arg d "$(date -u +%F)" '{email: $e, at: $d}' >> data/bounced.jsonl
+            done
+            echo "Bounced addresses newly recorded: $(( $(wc -l < data/bounced.jsonl) - before ))"
           else
             echo "::warning::The Gmail sender did not take the letters: $(head -c 200 "$RUNNER_TEMP/reply.json")"
           fi
@@ -243,7 +251,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f data/jobs.db data/address-book.jsonl data/values-scan.jsonl data/email-search.jsonl
+          git add -f data/jobs.db data/address-book.jsonl data/values-scan.jsonl data/email-search.jsonl data/bounced.jsonl
           git add -A data/facts-inbox
 
           if git diff --staged --quiet; then

@@ -120,7 +120,8 @@ function doPost(e) {
   var id = props.getProperty("QUEUE_FILE_ID");
   if (id) DriveApp.getFileById(id).setContent(content);
   else props.setProperty("QUEUE_FILE_ID", DriveApp.createFile(QUEUE_NAME, content, MimeType.PLAIN_TEXT).getId());
-  return json_({ ok: true, letters: letters.length });
+  // The addresses that bounced go back to the scraper, which then looks for another address for those schools.
+  return json_({ ok: true, letters: letters.length, bounced: Object.keys(bouncedAddresses_()) });
 }
 
 function sendDaily() {
@@ -135,6 +136,9 @@ function sendDaily() {
   var sheet = logSheet_();
   // While drafting, a drafted address counts as done too, or every morning would draft it again.
   var done = loggedEmails_(sheet, dry);
+  // A letter that bounced never reached the school: the school counts as not written, and another address is tried.
+  var bounced = bouncedAddresses_();
+  Object.keys(bounced).forEach(function (a) { delete done[a]; });
   var room = dailyCap_(p, p.FIRST_SEND_DATE || today, today) - countToday_(sheet, today, dry);
   if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
   var edits = readEdits_(p);
@@ -156,16 +160,23 @@ function sendDaily() {
     var email = l.to.toLowerCase();
     left[String(l.country || "").toLowerCase()]--;
     // This address, or any other the school publishes, written to in the last RESEND_DAYS: skipped, and the next one takes its place.
-    var earlier = [email].concat(l.also || []).filter(function (a) { return GmailApp.search("in:sent to:" + a + " newer_than:" + RESEND_DAYS + "d", 0, 1).length; })[0];
+    // A bounced send does not count, so its address is passed over here and a working one is used.
+    var earlier = [email].concat(l.also || []).filter(function (a) { return !bounced[String(a).toLowerCase()] && GmailApp.search("in:sent to:" + a + " newer_than:" + RESEND_DAYS + "d", 0, 1).length; })[0];
     if (earlier) {
       sheet.appendRow([today, email, l.school || "", l.subject, "sent", "already in Gmail Sent (" + earlier + "), skipped"]);
       continue;
     }
+    var to = nextAddress_(email, l.also, bounced);
+    if (!to) {
+      sheet.appendRow([today, email, l.school || "", l.subject, "skipped", "every address of this school bounced; waiting for a new one"]);
+      continue;
+    }
+    email = to;
     // Logged first: a send that fails half-way must not be tried again tomorrow.
     sheet.appendRow([today, email, l.school || "", l.subject, dry ? "draft" : "sent", ""]);
     var row = sheet.getLastRow();
     try {
-      var draft = GmailApp.createDraft(l.to, l.subject, l.bodyText || "", { htmlBody: l.bodyHtml, attachments: cv ? [cv] : [] });
+      var draft = GmailApp.createDraft(to, l.subject, l.bodyText || "", { htmlBody: l.bodyHtml, attachments: cv ? [cv] : [] });
       var msg = dry ? draft.getMessage() : draft.send();
       msg.getThread().addLabel(label);
       lines.push((l.school || email) + (l.country ? " (" + l.country + ")" : ""));
@@ -176,7 +187,10 @@ function sendDaily() {
   }
 
   if (!dry && lines.length && !p.FIRST_SEND_DATE) PropertiesService.getScriptProperties().setProperty("FIRST_SEND_DATE", today);
-  return summary_(p, dry, null, lines, errors, finished_(p, t, left, readQueue_(p, "toWrite"), done));
+  var notes = finished_(p, t, left, readQueue_(p, "toWrite"), done);
+  var nb = Object.keys(bounced).length;
+  if (nb) notes.push(nb + " address" + (nb > 1 ? "es" : "") + " bounced in the last " + RESEND_DAYS + " days: those schools count as not written, and get the letter at another address once one is found.");
+  return summary_(p, dry, null, lines, errors, notes);
 }
 
 /** One line per destination you picked that has no ready letter left, saying what happens next. */
@@ -224,7 +238,35 @@ function history_() {
   return { sent: sent, received: received };
 }
 
+/** Addresses your applications bounced from in the last RESEND_DAYS, from Gmail's own "not delivered" notices. */
+function bouncedAddresses_() {
+  var me = Session.getEffectiveUser().getEmail().toLowerCase();
+  var out = {};
+  GmailApp.search("from:(mailer-daemon OR postmaster) newer_than:" + RESEND_DAYS + "d", 0, 300).forEach(function (th) {
+    th.getMessages().forEach(function (m) {
+      if (replyKind_(addresses_(m.getFrom())[0] || "", m.getSubject()) !== "bounce") return;
+      // Only notices about an application: the returned letter quotes its subject.
+      if (!/Leo Sevin/i.test(m.getPlainBody())) return;
+      failedRecipients_(m.getHeader("X-Failed-Recipients"), m.getPlainBody()).forEach(function (a) { if (a !== me) out[a] = true; });
+    });
+  });
+  return out;
+}
+
 // --- pure helpers (tested in test/gmail-sender.test.ts) ---------------------
+
+/** Who a bounce notice says was not reached: its X-Failed-Recipients header, or failing that the notice's own words. */
+function failedRecipients_(header, body) {
+  var list = addresses_(header);
+  if (list.length) return list;
+  var said = String(body || "").match(/(?:wasn'?t delivered to|was not delivered to|couldn'?t be delivered to|could not be delivered to|delivery has failed to these recipients[^\n]*\n\s*|(?:Original|Final)-Recipient:\s*rfc822;\s*)\s*<?[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi) || [];
+  return addresses_(said.join(" ")).filter(function (a, i, all) { return !/^(?:mailer-daemon|postmaster)@/.test(a) && all.indexOf(a) === i; });
+}
+
+/** The school's first address that has not bounced: the letter's own, then the others it publishes. */
+function nextAddress_(email, also, bounced) {
+  return [email].concat(also || []).map(function (a) { return String(a).toLowerCase(); }).filter(function (a) { return !bounced[a]; })[0] || null;
+}
 
 /** Every address in a From/To/Cc header, lower case: "Ann <a@x.org>, b@y.org" -> ["a@x.org", "b@y.org"]. */
 function addresses_(header) {

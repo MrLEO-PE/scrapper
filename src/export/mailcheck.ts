@@ -8,6 +8,7 @@
  */
 
 import { promises as dns } from "node:dns";
+import { existsSync, readFileSync } from "node:fs";
 
 export type Resolver = Pick<typeof dns, "resolveMx" | "resolve4" | "resolve6">;
 
@@ -40,4 +41,18 @@ export async function deadMailDomains(emails: string[], r: Resolver = dns): Prom
   return dead;
 }
 
-export const domainOf = (email: string): string => email.split("@")[1]?.toLowerCase() ?? "";
+/**
+ * Addresses a letter bounced from, as the Gmail sender reports them after each queue post
+ * (data/bounced.jsonl, one {email, at} a line). They are never written to again.
+ */
+export function loadBounced(path = "data/bounced.jsonl"): Set<string> {
+  if (!existsSync(path)) return new Set();
+  return new Set(readFileSync(path, "utf8").split("\n").filter(Boolean).map((l) => String((JSON.parse(l) as { email?: string }).email ?? "").toLowerCase()).filter(Boolean));
+}
+
+/** The school's first address that is usable: the letter's own, else another it publishes; null when none is. */
+export function usableAddress(email: string, also: string[], unusable: (a: string) => boolean): string | null {
+  return [email, ...also].map((a) => a.toLowerCase()).find((a) => !unusable(a)) ?? null;
+}
+
+export const domainOf =(email: string): string => email.split("@")[1]?.toLowerCase() ?? "";

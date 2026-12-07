@@ -24,6 +24,8 @@ type DiscoveredEmail = ReturnType<typeof classifyEmail>;
 import { distinctiveWords, searchKey, searchPages } from "./enrich/findsite.ts";
 import { closeDb, getDb, getSchools, type SchoolRow } from "./store/db.ts";
 import { buildRecipients } from "./export/recipients.ts";
+import { alsoFor } from "./export/readyqueue.ts";
+import { loadBounced, usableAddress } from "./export/mailcheck.ts";
 import { targetCountries, isTargetCountry } from "./directoryconfig.ts";
 import { scanOrder } from "./match/payswell.ts";
 import { log } from "./core/logger.ts";
@@ -99,7 +101,11 @@ async function main() {
   // Target schools no letter can reach: no address at all.
   const targets = targetCountries();
   const all = [...getSchools().values()].filter((s) => isTargetCountry(s.country, targets));
-  const reached = new Set(buildRecipients(all).flatMap((r) => r.schools.map((s) => s.school_key)));
+  // A school whose every known address bounced counts as having none.
+  const bounced = loadBounced();
+  const reached = new Set(buildRecipients(all)
+    .filter((r) => usableAddress(r.email, alsoFor(r), (a) => bounced.has(a)))
+    .flatMap((r) => r.schools.map((s) => s.school_key)));
   const todo = all
     .filter((s) => !reached.has(s.school_key) && !tried.has(s.school_key) && distinctiveWords(s.name).length)
     .sort((a, b) => { const x = scanOrder(a), y = scanOrder(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; })

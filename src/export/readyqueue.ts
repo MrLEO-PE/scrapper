@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
 import { byOrder, sendOrder } from "../match/payswell.ts";
-import { deadMailDomains, domainOf } from "./mailcheck.ts";
+import { deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
 export const SHEET_QUEUE_PATH = join(process.cwd(), "data", "sheet-queue.csv");
@@ -127,8 +127,15 @@ export async function writeReadyQueue(
 ): Promise<{ ready: number; readyTotal: number; notReady: number; cvOk: boolean; path: string; deadMail: number }> {
   const all = buildRecipients(schools);
   // A letter to a domain that cannot take mail would bounce, and bounces hurt the Gmail account.
-  const dead = await deadMailDomains(all.map((r) => r.email));
-  const recipients = all.filter((r) => !dead.has(domainOf(r.email)));
+  const dead = await deadMailDomains(all.flatMap((r) => [r.email, ...alsoFor(r)]));
+  // An address that bounced, or on a domain that takes no mail, is passed over for the school's next one;
+  // a school with none left gets no letter, and the web search looks for a new address.
+  const bounced = loadBounced();
+  const unusable = (a: string) => bounced.has(a) || dead.has(domainOf(a));
+  const recipients = all.flatMap((r) => {
+    const to = usableAddress(r.email, alsoFor(r), unusable);
+    return to ? [{ ...r, email: to }] : [];
+  });
   // Top school first: the Gmail sender writes in this order within each destination you pick.
   const rank = (r: Recipient) => sendOrder({ ...r.schools[0]!, rankShare: r.rankShare });
   recipients.sort((a, b) => byOrder(rank(a), rank(b)));
