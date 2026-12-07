@@ -33,3 +33,9 @@ test("a letter waiting for your line gets the gap after its opening paragraph", 
 test("what the careers page says the school looks for counts as a reason, like a stated value", () => {
   assert.equal(notReadyReason(r({ hookKind: "seeks", schoolFact: "says on its careers page “We look for educators who care”" })), null);
 });
+
+test("a queued letter lists every other address the school publishes", async () => {
+  const { alsoFor } = await import("../src/export/readyqueue.ts");
+  const rec = { email: "hr@school.org", schools: [{ career_email: "HR@school.org", contact_email: null, school_email: "info@school.org", known_addresses: ["info@school.org", "Admissions@school.org"] }] } as unknown as Recipient;
+  assert.deepEqual(alsoFor(rec), ["info@school.org", "admissions@school.org"]);
+});

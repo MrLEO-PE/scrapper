@@ -129,3 +129,9 @@ test("a letter waiting for your line goes only once you ticked it and saved it w
   assert.equal(gs.pickable_(toWrite)[0].bodyHtml, "-");
   assert.equal(gs.pickable_(toWrite)[0].needsYou, true);
 });
+
+test("a school already written to at another of its addresses is not written to again", () => {
+  const l = { ...letter("recruitment@school.org"), also: ["Info@School.org", "head@school.org"] };
+  assert.deepEqual(pick([l], { "info@school.org": true }, noTargets, 10), []);
+  assert.deepEqual(pick([l], {}, noTargets, 10).map((x: any) => x.to), ["recruitment@school.org"]);
+});

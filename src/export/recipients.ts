@@ -98,6 +98,9 @@ const NOT_MY_POST = /\b(?:relief|daily[\s-]rated|part[\s-]?time|hourly|substitut
 /** The one address to write to for a school, in the order a careers address beats everything else. */
 function resolveAddress(s: SchoolRow): { email: string; tier: RecipientTier } | null {
   if (s.career_email) return { email: s.career_email, tier: "careers" };
+  // A careers or HR address the school publishes beats a named contact or the general inbox for an application.
+  const hr = (s.known_addresses ?? []).map((a) => ({ a, k: classifyEmail(a, "", "html").kind })).find((x) => x.k === "careers" || x.k === "hr");
+  if (hr) return { email: hr.a, tier: "careers" };
   if (s.contact_email) return { email: s.contact_email, tier: "named" };
   if (s.school_email) return { email: s.school_email, tier: "general" };
   return null;
@@ -169,7 +172,9 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
     const rankOf = placed?.country ? (rankedIn.get(placed.country) ?? null) : null;
     const rankShare = placed && rankOf ? placed.country_rank! / rankOf : null;
     const rankBasis = placed?.rank_basis ? (RANK_BASIS_LABEL[placed.rank_basis as keyof typeof RANK_BASIS_LABEL] ?? null) : null;
-    const rec = sentLog.get(email);
+    // Written to before at any address these schools publish counts: a second address is still the same school.
+    const rec = sentLog.get(email) ?? schools.flatMap((s) => [s.career_email, s.contact_email, s.school_email, ...(s.known_addresses ?? [])])
+      .map((a) => (a ? sentLog.get(a.toLowerCase()) : undefined)).find(Boolean);
     const keys = new Set(schools.map((s) => s.school_key));
     const applications = [...decided.applied.values()]
       .filter((e) => e.school_key && keys.has(e.school_key))

@@ -55,6 +55,12 @@ export function notReadyReason(r: Recipient): string | null {
   return null;
 }
 
+/** Every other address these schools publish, lower case: one school is one school, whichever inbox. */
+export function alsoFor(r: Recipient): string[] {
+  const all = r.schools.flatMap((x) => [x.career_email, x.contact_email, x.school_email, ...(x.known_addresses ?? [])]);
+  return [...new Set(all.filter((a): a is string => !!a).map((a) => a.toLowerCase()))].filter((a) => a !== r.email.toLowerCase());
+}
+
 /** The gap you fill in a letter the scraper could not make specific; the sender refuses to send it unfilled. */
 export const YOUR_LINE = "[YOUR LINE: one sentence on why this school — something it stands for or does that you can name.]";
 
@@ -120,6 +126,8 @@ export function writeReadyQueue(
     ],
     letters: ready.map((r) => ({
       to: r.email,
+      // The school's other addresses: the sender skips the letter if any of them was written to before.
+      also: alsoFor(r),
       subject: r.subject,
       school: r.schools.map((s) => s.name).join(" / "),
       // For the Gmail sender's TARGET_COUNTRIES / TARGET_CITIES.
@@ -133,6 +141,7 @@ export function writeReadyQueue(
     // The sender sends one only once you saved your own version with the gap filled (ownLetters_).
     toWrite: recipients.filter((r) => toWriteReason(r)).map((r) => ({
       to: r.email,
+      also: alsoFor(r),
       subject: r.subject,
       school: r.schools.map((s) => s.name).join(" / "),
       country: r.country,

@@ -141,8 +141,10 @@ function sendDaily() {
   var label = GmailApp.getUserLabelByName(dry ? DRAFT_LABEL : APPLIED_LABEL) || GmailApp.createLabel(dry ? DRAFT_LABEL : APPLIED_LABEL);
   letters.forEach(function (l) {
     var email = l.to.toLowerCase();
-    if (GmailApp.search("in:sent to:" + email, 0, 1).length) {
-      sheet.appendRow([today, email, l.school || "", l.subject, "sent", "already in Gmail Sent, skipped"]);
+    // This address, or any other the school publishes: one school is written to once, whichever inbox.
+    var earlier = [email].concat(l.also || []).filter(function (a) { return GmailApp.search("in:sent to:" + a, 0, 1).length; })[0];
+    if (earlier) {
+      sheet.appendRow([today, email, l.school || "", l.subject, "sent", "already in Gmail Sent (" + earlier + "), skipped"]);
       return;
     }
     // Logged first: a send that fails half-way must not be tried again tomorrow.
@@ -240,6 +242,8 @@ function pickLetters_(letters, done, t, room) {
     if (!l || !l.to || !l.subject || !l.bodyHtml) return;
     var email = String(l.to).toLowerCase();
     if (done[email] || seen[email]) return;
+    // Written to before at another address of the same school.
+    if ((l.also || []).some(function (a) { return done[String(a).toLowerCase()]; })) return;
     seen[email] = true;
     var c = rank(t.countries, l.country);
     var y = rank(t.cities, l.city);
