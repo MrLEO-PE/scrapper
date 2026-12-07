@@ -106,14 +106,17 @@ export function loadRejected(path: string = REJECTED_PATH): Record<string, { nam
   try { return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { names: Record<string, { name: string; checkedOn: string; why: string }[]> }).names ?? {} : {}; } catch { return {}; }
 }
 
+/** "Mr. James Sweeney" and "James Sweeney" are one person: names compare without case or honorific. */
+const bare = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(?:(?:mr|mrs|ms|miss|dr|prof|asst|assoc|rev|fr|sir)\.?\s+)+/, "");
+
 export function isRejected(schoolKey: string | undefined, name: string, path: string = REJECTED_PATH): boolean {
-  const n = name.trim().toLowerCase();
-  return !!schoolKey && (loadRejected(path)[schoolKey] ?? []).some((r) => r.name.trim().toLowerCase() === n);
+  const n = bare(name);
+  return !!schoolKey && (loadRejected(path)[schoolKey] ?? []).some((r) => bare(r.name) === n);
 }
 
 export function recordRejected(schoolKey: string, name: string, why: string, path: string = REJECTED_PATH): void {
   const names = loadRejected(path);
-  const list = (names[schoolKey] ?? []).filter((r) => r.name.trim().toLowerCase() !== name.trim().toLowerCase());
+  const list = (names[schoolKey] ?? []).filter((r) => bare(r.name) !== bare(name));
   names[schoolKey] = [...list, { name: name.trim(), checkedOn: new Date().toISOString().slice(0, 10), why }];
   writeFileSync(path, JSON.stringify({ "//": "Head candidates checked on the school's own pages and not confirmed. npm run verify-name -- --not \"school\" \"Name\" --why \"…\"", names }, null, 2) + "\n");
 }

@@ -12,3 +12,12 @@ test("a head candidate checked and rejected is recognised, whatever its case, fo
   assert.equal(isRejected("school-b|china", "Li Min", path), false);
   assert.equal(isRejected(undefined, "Li Min", path), false);
 });
+
+test("a rejected name is recognised with or without its honorific", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "rej-")), "rejected.json");
+  recordRejected("school-a|singapore", "James Sweeney", "not plainly the head", path);
+  assert.equal(isRejected("school-a|singapore", "Mr James Sweeney", path), true);
+  assert.equal(isRejected("school-a|singapore", "Mr. James Sweeney", path), true);
+  assert.equal(isRejected("school-a|singapore", "Asst. Prof. Dr. James Sweeney", path), true);
+  assert.equal(isRejected("school-a|singapore", "Jane Sweeney", path), false);
+});
