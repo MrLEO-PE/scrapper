@@ -1,6 +1,11 @@
 {
   "//": "Principals' names a person has checked on the school's own page. A letter greets someone by name only if they are here. See src/export/verifiednames.ts.",
   "names": {
+    "aarth-universal-school|india": {
+      "name": "Jyothi Nair",
+      "verifiedOn": "2026-12-07",
+      "source": "https://aarthuniversalschool.org/about-us/"
+    },
     "academia-cotopaxi-american-international-school|ecuador": {
       "name": "Lural Ramírez",
       "verifiedOn": "2026-10-28",
@@ -20,6 +25,11 @@
       "name": "Dr. Lee Khen Seng",
       "verifiedOn": "2026-10-28",
       "source": "https://www.acsjakarta.sch.id/principal-s-message"
+    },
+    "aditya-birla-world-academy|india": {
+      "name": "Shalini John",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.adityabirlaworldacademy.com/about/our-team"
     },
     "aga-khan-academy-hyderabad|india": {
       "name": "Dr Jonathan Long",
@@ -101,6 +111,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://asbgv.ac.th/leadership-team"
     },
+    "american-school-bombay|india": {
+      "name": "Paul Richards",
+      "verifiedOn": "2026-12-07",
+      "source": "https://asbindia.org/life-at-asb/welcome-to-asb"
+    },
     "american-school-dubai|united-arab-emirates": {
       "name": "Jennifer Sparrow",
       "verifiedOn": "2026-10-28",
@@ -111,10 +126,35 @@
       "verifiedOn": "2026-10-28",
       "source": "https://ashk.edu.hk"
     },
+    "amity-international-school-noida|india": {
+      "name": "Renu Singh",
+      "verifiedOn": "2026-12-07",
+      "source": "https://amityschools.in/noida/"
+    },
+    "anglo-chinese-school-independent|singapore": {
+      "name": "Kevin Pang",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.acsindep.moe.edu.sg/about-acs-independent/principal-s-welcome/"
+    },
+    "ann-mary-school-dehradun|india": {
+      "name": "Pallavi Gupta",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.annmaryschool.com/faculty-members.php"
+    },
+    "annesley-junior-school|australia": {
+      "name": "Jo Rossiter",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.annesley.sa.edu.au/employment/"
+    },
     "antigua-international-school-ais|guatemala": {
       "name": "Nash Adamson",
       "verifiedOn": "2026-10-28",
       "source": "https://antiguais.org/directors-welcome-and-blog/"
+    },
+    "ardee-school-goa|india": {
+      "name": "Kristen Dias",
+      "verifiedOn": "2026-12-07",
+      "source": "https://goatheardeeschools.com/about/"
     },
     "ascham-school|australia": {
       "name": "Andrew Powell",
@@ -136,6 +176,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://aster.ac.th/welcome/"
     },
+    "atea-college|new-zealand": {
+      "name": "Eunice Hall",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.ateacollege.com/"
+    },
     "australian-international-school-bangkok|thailand": {
       "name": "Henri Bemelmans",
       "verifiedOn": "2026-10-28",
@@ -156,6 +201,11 @@
       "verifiedOn": "2026-10-28",
       "source": "http://www.ais.com.sg/"
     },
+    "avondale-college|new-zealand": {
+      "name": "Lyndy Watkinson",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.avcol.school.nz/our-school"
+    },
     "axis-international-school|japan": {
       "name": "Daniel Mahr",
       "verifiedOn": "2026-10-28",
@@ -170,6 +220,11 @@
       "name": "Marci Russell",
       "verifiedOn": "2026-10-28",
       "source": "https://www.bisedu.or.id/about/head-school-welcome"
+    },
+    "bangalore-international-school|india": {
+      "name": "Zehra Abbas",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.bangaloreinternationalschool.org/"
     },
     "bangkok-grace-international-school|thailand": {
       "name": "Tae Eun Jung",
@@ -196,6 +251,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.bcisphuket.ac.th/"
     },
+    "bcm-arya-international-school|india": {
+      "name": "Jasneev Seth",
+      "verifiedOn": "2026-12-07",
+      "source": "https://bcmaryacambridge.org/"
+    },
     "beaconhouse-private-school|united-arab-emirates": {
       "name": "Matthew Edwards",
       "verifiedOn": "2026-10-28",
@@ -206,6 +266,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://shunyi-en.bibs.com.cn/leader.aspx?nid=1&typeid=142"
     },
+    "bedford-school-mohali|india": {
+      "name": "Naomi Atkins",
+      "verifiedOn": "2026-12-07",
+      "source": "https://bedfordschoolmohali.com/"
+    },
     "beijing-city-international-school|china": {
       "name": "Tom Egerton",
       "verifiedOn": "2026-10-28",
@@ -215,6 +280,11 @@
       "name": "Dr. Wang Guangfa",
       "verifiedOn": "2026-10-28",
       "source": "https://www.brs.edu.cn/en/from-the-principal-of-school"
+    },
+    "benowa-state-high-school|australia": {
+      "name": "Ben Weeks",
+      "verifiedOn": "2026-12-07",
+      "source": "https://benowashs.eq.edu.au/our-school/our-staff"
     },
     "berkeley-academy-multicultural-studies|costa-rica": {
       "name": "Alex Cortes",
@@ -241,15 +311,35 @@
       "verifiedOn": "2026-10-28",
       "source": "https://simprug.binus.sch.id/about/principals-welcome"
     },
+    "birla-open-minds-international-school-mumbai|india": {
+      "name": "Hina Desai",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.birlaopenminds-mumbai.com/"
+    },
     "bloomingdale-international-school|india": {
       "name": "Rakesh Pandey",
       "verifiedOn": "2026-10-28",
       "source": "https://bloomingdale.edu.in/about"
     },
+    "bombay-international-school-gilbert-campus|india": {
+      "name": "Arjun Rao",
+      "verifiedOn": "2026-12-07",
+      "source": "https://bis.edu.in/our-school/leadership/"
+    },
     "bona-sonority-school-nanjing|china": {
       "name": "Dr Marc Coleman",
       "verifiedOn": "2026-12-06",
       "source": "https://bssn.cn/?about_8%2F"
+    },
+    "braeburn-dar-es-salaam-international-school|tanzania": {
+      "name": "Scott Webber",
+      "verifiedOn": "2026-12-07",
+      "source": "https://dar.braeburn.com/"
+    },
+    "braeburn-international-school-arusha|tanzania": {
+      "name": "Alison Rogers",
+      "verifiedOn": "2026-12-07",
+      "source": "https://arusha.braeburn.com/"
     },
     "branksome-hall-asia|south-korea": {
       "name": "Claire Berger",
@@ -265,6 +355,16 @@
       "name": "Mr. Jason Atkins",
       "verifiedOn": "2026-10-28",
       "source": "https://brent.edu.ph/about/headmasters-corner/"
+    },
+    "brighton-international-school|malaysia": {
+      "name": "Nor Yasmin Jamaludin",
+      "verifiedOn": "2026-12-07",
+      "source": "https://brighton.edu.my/about-us/our-team/"
+    },
+    "brisbane-south-state-secondary-college|australia": {
+      "name": "Kirsten Ferdinands",
+      "verifiedOn": "2026-12-07",
+      "source": "https://brisbanesouthssc.eq.edu.au/calendar-and-news/principals-news"
     },
     "britannica-international-school-budapest|hungary": {
       "name": "Michael W. Clack",
@@ -376,6 +476,16 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.nordangliaeducation.com/bvis-hcmc"
     },
+    "bromsgrove-international-school-thailand|thailand": {
+      "name": "Giles Montier",
+      "verifiedOn": "2026-12-07",
+      "source": "https://bromsgrove.ac.th/"
+    },
+    "bucklands-beach-intermediate-school|new-zealand": {
+      "name": "Diane Parkinson",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.bbi.school.nz/meet-the-staff"
+    },
     "bureche-school|colombia": {
       "name": "Patrick Bauch",
       "verifiedOn": "2026-10-28",
@@ -446,6 +556,21 @@
       "verifiedOn": "2026-10-28",
       "source": "https://cis.edu.ph/explore/welcome/"
     },
+    "centre-point-school-international|india": {
+      "name": "Ashlesha Chitnavis",
+      "verifiedOn": "2026-12-07",
+      "source": "https://cpsintl.in/about-us.php"
+    },
+    "centurion-international-school|thailand": {
+      "name": "Adam Paschal Bringing",
+      "verifiedOn": "2026-12-07",
+      "source": "https://cisb.ac.th/about.html"
+    },
+    "chandra-sekhar-academy-international-school-kyoto|japan": {
+      "name": "Tapas Mishra",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.chandrasekharacademy.com/staff.php"
+    },
     "changchun-american-international-school|china": {
       "name": "Dr Ildiko Murray",
       "verifiedOn": "2026-12-06",
@@ -460,6 +585,16 @@
       "name": "Neil Elrick",
       "verifiedOn": "2026-10-28",
       "source": "https://charter.ac.th/head-of-school-blog/"
+    },
+    "charterhouse-malaysia|malaysia": {
+      "name": "Jo Evans",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.charterhouse-htms.edu.my/our-team/"
+    },
+    "chatrabhuj-narsee-school-amanora|india": {
+      "name": "Shruti Kotian",
+      "verifiedOn": "2026-12-07",
+      "source": "https://amanora.cns.ac.in/from-the-principals-desk/"
     },
     "chatsworth-international-school|singapore": {
       "name": "Dr. Tyler Sherwood",
@@ -496,6 +631,21 @@
       "verifiedOn": "2026-10-28",
       "source": "https://cismanila.org/about-us/leadership/"
     },
+    "choithram-international-school|india": {
+      "name": "Richa Chaturvedi",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.choithraminternational.com/principal_message.php"
+    },
+    "chongqing-fudi-yew-wah-international-education-kindergarten-ywiek|china": {
+      "name": "Tracy Yang",
+      "verifiedOn": "2026-12-07",
+      "source": "https://fd.ywiek-cq.com/en/"
+    },
+    "chongqing-rongke-yew-wah-international-education-kindergarten-ywiek|china": {
+      "name": "Jessie Wang",
+      "verifiedOn": "2026-12-07",
+      "source": "https://rk.ywiek-cq.com/en/"
+    },
     "christchurch-boys-high-school|new-zealand": {
       "name": "Nic Hill",
       "verifiedOn": "2026-10-28",
@@ -520,6 +670,11 @@
       "name": "Yvan Zebroff",
       "verifiedOn": "2026-10-28",
       "source": "https://cliffordschool.org/about-us/principals-message/"
+    },
+    "cochin-international-school|india": {
+      "name": "Karol Toth",
+      "verifiedOn": "2026-12-07",
+      "source": "https://cochins.org/about-us"
     },
     "colegio-albania|colombia": {
       "name": "Simón Fulford",
@@ -621,6 +776,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.colegioterranova.edu.ec/en"
     },
+    "colegio-vermont-medellin|colombia": {
+      "name": "Jay Subramanian",
+      "verifiedOn": "2026-12-07",
+      "source": "https://vermontmedellin.edu.co"
+    },
     "collegiate-international-school|united-arab-emirates": {
       "name": "Jonathan Cox",
       "verifiedOn": "2026-10-28",
@@ -630,6 +790,11 @@
       "name": "Mrs. S. Philipps",
       "verifiedOn": "2026-10-28",
       "source": "https://www.cis.lk/about-us/management"
+    },
+    "columbia-international-school|japan": {
+      "name": "Barrie McCliggott",
+      "verifiedOn": "2026-12-07",
+      "source": "https://columbia-ca.co.jp/en/about/working/"
     },
     "columbus-school|colombia": {
       "name": "Ruth Allen",
@@ -681,6 +846,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://dis.ac.tz/staff"
     },
+    "davis-creek-primary-school|australia": {
+      "name": "Philip Fox",
+      "verifiedOn": "2026-12-07",
+      "source": "https://daviscreekps.vic.edu.au/contact/"
+    },
     "dbs-denla-british-school-bangkok|thailand": {
       "name": "Jonny Liddell",
       "verifiedOn": "2026-10-28",
@@ -690,6 +860,11 @@
       "name": "Lily Liu",
       "verifiedOn": "2026-10-28",
       "source": "https://xian.dehong.cn/our-school/from-our-principal"
+    },
+    "del-mar-academy|costa-rica": {
+      "name": "Dan Yamasaki",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.delmaracademy.com/"
     },
     "diocesan-boys-school|hong-kong": {
       "name": "Mr. Cheng Kay Yen Ronnie",
@@ -701,10 +876,20 @@
       "verifiedOn": "2026-12-06",
       "source": "https://www.kcschengdu.cn/en/academic-leadership-team/"
     },
+    "domuschola-international-school|philippines": {
+      "name": "Gino Luayon",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.domuschola.edu.ph/"
+    },
     "dover-court-international-school|singapore": {
       "name": "Richard Vaughan",
       "verifiedOn": "2026-12-06",
       "source": "https://www.dovercourt.edu.sg"
+    },
+    "dps-international-saket|india": {
+      "name": "Sakshi Gautam Mishra",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.dpsi.ac.in/about-us/message-of-leadership/"
     },
     "dubai-english-speaking-school-academic-city|united-arab-emirates": {
       "name": "Sam Bowen",
@@ -746,15 +931,30 @@
       "verifiedOn": "2026-10-28",
       "source": "https://dwight.or.kr/"
     },
+    "east-west-international-school|cambodia": {
+      "name": "Timothy LaRocco",
+      "verifiedOn": "2026-12-07",
+      "source": "https://ewiscambodia.edu.kh/about/staff/management"
+    },
     "edquest-international-school|malaysia": {
       "name": "Ain Nafiza",
       "verifiedOn": "2026-10-28",
       "source": "https://edquest.edu.my/pages/leadership-team"
     },
+    "educa-international-school|bangladesh": {
+      "name": "Shameema Parvin",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.eisrangpur.net"
+    },
     "ela-murray-international-school|papua-new-guinea": {
       "name": "Craig Gibson",
       "verifiedOn": "2026-10-28",
       "source": "https://www.temis.iea.ac.pg/about-our-school/senior-leadership-team"
+    },
+    "elc-international-school|malaysia": {
+      "name": "Kothai Chidambaram",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.elc.edu.my/about-cyberjaya-campus/"
     },
     "elizabeth-moir-school|sri-lanka": {
       "name": "Elizabeth Moir",
@@ -781,15 +981,40 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.fairmontschools.edu.vn/our-school/our-team"
     },
+    "faith-academy-philippines|philippines": {
+      "name": "Stephen McKnight There",
+      "verifiedOn": "2026-12-07",
+      "source": "https://faith.edu.ph/about/"
+    },
+    "fraser-high-school|new-zealand": {
+      "name": "Virginia Crawford",
+      "verifiedOn": "2026-12-07",
+      "source": "https://fraser.school.nz"
+    },
+    "friends-school|australia": {
+      "name": "Esther Hill",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.friends.tas.edu.au/about-the-friends-school/employment/"
+    },
     "fukuoka-international-school|japan": {
       "name": "Brian Freeman",
       "verifiedOn": "2026-10-28",
       "source": "https://www.fis.ed.jp/about/welcome-from-the-head-of-school"
     },
+    "furen-international-school|singapore": {
+      "name": "Marcus Clayton",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.fis.edu.sg/about-us"
+    },
     "galle-international-college|sri-lanka": {
       "name": "Vicky Hislop",
       "verifiedOn": "2026-10-28",
       "source": "https://www.galleinternationalcollege.com"
+    },
+    "gangnam-international-school|south-korea": {
+      "name": "Lee Dorfling",
+      "verifiedOn": "2026-12-07",
+      "source": "https://igish.com/faculty/"
     },
     "garden-international-school-rayong|thailand": {
       "name": "Ms Jackie Houghton",
@@ -861,15 +1086,40 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.gimnasiovermont.edu.co/en/about-us/staff/"
     },
+    "giving-tree-international-school|cambodia": {
+      "name": "Daniel Cullinan",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.thegivingtreeschool.edu.kh/head-of-school"
+    },
     "glenalmond-phuket-international-school|thailand": {
       "name": "Dr Stuart Tasker",
       "verifiedOn": "2026-10-28",
       "source": "https://glenalmondphuket.com/heads-welcome/"
     },
+    "glenrich-international-school-uttara|bangladesh": {
+      "name": "Shivananda CS",
+      "verifiedOn": "2026-12-07",
+      "source": "https://glenrich.edu.bd/introducing-your-one-point-contact-for-parent-relations-at-glenrich-international-school-uttara/"
+    },
+    "global-indian-international-school-noida|india": {
+      "name": "Ganesh Sharma",
+      "verifiedOn": "2026-12-07",
+      "source": "https://globalindianschool.org/noida/"
+    },
     "global-leaders-international-school|philippines": {
       "name": "Jeffrey Tan",
       "verifiedOn": "2026-10-28",
       "source": "https://www.glis.edu.ph/about-us"
+    },
+    "global-modern-international-school|malaysia": {
+      "name": "Shaima Abdullah",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.gmis-edu.com/"
+    },
+    "golden-grove-lutheran-primary-school|australia": {
+      "name": "William Wallace",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.goldengrove.sa.edu.au/about/principals-welcome/"
     },
     "grace-international-school|thailand": {
       "name": "Andrew Bowers",
@@ -906,6 +1156,16 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.haileybury.kz/en/astana/welcome-from-headmaster"
     },
+    "haileybury-bhaluka|bangladesh": {
+      "name": "Simon O'Grady",
+      "verifiedOn": "2026-12-07",
+      "source": "https://haileybury.com.bd/about-haileybury-bhaluka/headmasters-welcome"
+    },
+    "haileybury-rendall-school|australia": {
+      "name": "Andrew McGregor",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.haileyburyrendall.com.au/about/school_leadership"
+    },
     "hanoi-international-school|vietnam": {
       "name": "Bradley Ringrose",
       "verifiedOn": "2026-10-28",
@@ -925,6 +1185,11 @@
       "name": "James Murphy-O’Connor",
       "verifiedOn": "2026-10-28",
       "source": "https://www.harrowschool.ac.th/about-us/from-the-head-master"
+    },
+    "harrow-international-school-bengaluru|india": {
+      "name": "Caroline Pascoe",
+      "verifiedOn": "2026-12-07",
+      "source": "https://harrowbengaluru.in/"
     },
     "harrow-international-school-shanghai|china": {
       "name": "Christopher McAllister",
@@ -981,25 +1246,60 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.heritageacademy.edu.sg/about-us/message-from-the-administrator/"
     },
+    "heritage-girls-school|india": {
+      "name": "Amita Tiwari",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.heritagegirlsschool.com/the-principal-message.html"
+    },
     "hibiscus-international-school|malaysia": {
       "name": "Halimah Ubaidullah",
       "verifiedOn": "2026-10-28",
       "source": "https://hibiscus.edu.my/our-team/"
+    },
+    "highlands-international-boarding-school|malaysia": {
+      "name": "Farad Abdool Motalib",
+      "verifiedOn": "2026-12-07",
+      "source": "https://hibs.edu.my"
+    },
+    "hillcrest-high-school|new-zealand": {
+      "name": "Christine Williams",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.hillcrest-high.school.nz/"
     },
     "hillview-international-school|malawi": {
       "name": "Mr Charlie Bretherton",
       "verifiedOn": "2026-10-28",
       "source": "https://hillviewschool.mw/about/welcome-from-our-principal/"
     },
+    "hiram-bingham-british-international-school-lima|peru": {
+      "name": "Mark Gaylor",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.hirambingham.edu.pe/about-us-our-headmaster/"
+    },
+    "hokkaido-international-school|japan": {
+      "name": "Hafida Becker",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.his.ac.jp/about-his/welcome-from-the-head-of-school"
+    },
     "hope-international-school|cambodia": {
       "name": "Adam Ecklund",
       "verifiedOn": "2026-10-28",
       "source": "https://www.hope.edu.kh/staff/"
     },
+    "hopetown-girls-school|india": {
+      "name": "Supriya Srivastava",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.hopetown.in/principal-hopetown-girls-boarding-school/"
+    },
     "horizon-academy-sendai-campus|japan": {
       "name": "M.Huseyin Samirtkan",
       "verifiedOn": "2026-10-28",
       "source": "https://sendai.horizon.ac.jp/en/about.html"
+    },
+    "horizon-college-international-wattala|sri-lanka": {
+      "name": "Maryanne Hills",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.horizoncollegeinternational.com/"
     },
     "horizon-international-bilingual-school|vietnam": {
       "name": "Noah Park",
@@ -1011,10 +1311,25 @@
       "verifiedOn": "2026-12-06",
       "source": "https://www.horizon.ac.jp/about/message-from-head-of-school"
     },
+    "hua-hin-international-school|thailand": {
+      "name": "Beccy Fox",
+      "verifiedOn": "2026-12-07",
+      "source": "https://huahinschool.com/about/welcome-to-hhis"
+    },
     "hua-xia-international-school|malaysia": {
       "name": "Jaansi Devi",
       "verifiedOn": "2026-10-28",
       "source": "https://hxis.huaxia.edu.my/principals-message/"
+    },
+    "huanui-college|new-zealand": {
+      "name": "Philip Coombe",
+      "verifiedOn": "2026-12-07",
+      "source": "https://huanuicollege.school.nz/our-people/from-the-principal/"
+    },
+    "hunter-valley-grammar-school|australia": {
+      "name": "Rebecca Butterworth",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.hvgs.nsw.edu.au"
     },
     "hwa-chong-international-school|singapore": {
       "name": "Linda Lee",
@@ -1030,6 +1345,46 @@
       "name": "Mrs. Wedad Saada",
       "verifiedOn": "2026-10-28",
       "source": "https://igniteschool.ae/meetourteam"
+    },
+    "ilmesters-academy|pakistan": {
+      "name": "Neesha Feroz",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.ilmesters.edu.pk/meet-our-leadership-team/"
+    },
+    "imperium-international-secondary-school|malaysia": {
+      "name": "Juraj Zamecnik",
+      "verifiedOn": "2026-12-07",
+      "source": "https://iiss.edu.my/about/"
+    },
+    "indian-public-school-erode-international|india": {
+      "name": "Kamayani Sharma",
+      "verifiedOn": "2026-12-07",
+      "source": "https://tipserodeinternational.org/"
+    },
+    "indus-altum-international-school|india": {
+      "name": "Vijeta Sinha",
+      "verifiedOn": "2026-12-07",
+      "source": "https://iais.in/about-us/leadership/"
+    },
+    "indus-international-school-bangalore|india": {
+      "name": "Partho Banerjee",
+      "verifiedOn": "2026-12-07",
+      "source": "https://bangalore.indusschool.com/leadership/"
+    },
+    "insworld-institute|singapore": {
+      "name": "Arthur Davis",
+      "verifiedOn": "2026-12-07",
+      "source": "https://insworld.edu.sg/our-school/"
+    },
+    "inter-american-school|guatemala": {
+      "name": "Lynae Ovalle",
+      "verifiedOn": "2026-12-07",
+      "source": "https://ias-xela.org/"
+    },
+    "international-christian-school-pyeongtaek|south-korea": {
+      "name": "Don Lee",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.icsptk.org/about/our-faculty-and-staff"
     },
     "international-christian-school-uijeongbu|south-korea": {
       "name": "Rachel Carpenter",
@@ -1056,6 +1411,16 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.isb.ac.th/about-isb/head-of-school-message"
     },
+    "international-school-busan|south-korea": {
+      "name": "Kelly Kramer",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.isbusan.org/staff-directory"
+    },
+    "international-school-chonburi|thailand": {
+      "name": "Laxmi Dangmaneerat",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.isc.ac.th/"
+    },
     "international-school-choueifat-6-october|egypt": {
       "name": "Sarah Hamdy",
       "verifiedOn": "2026-10-28",
@@ -1075,6 +1440,11 @@
       "name": "Mr. Marco Longmore",
       "verifiedOn": "2026-10-28",
       "source": "https://www.ishcmc.com/head-of-school/"
+    },
+    "international-school-kuantan|malaysia": {
+      "name": "Kee Chin Hui",
+      "verifiedOn": "2026-12-07",
+      "source": "https://isk.edu.my/about"
     },
     "international-school-laos-isl|laos": {
       "name": "Mr Bujar Muzhaqi",
@@ -1141,6 +1511,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://ita-school.uz/"
     },
+    "invictus-international-school|india": {
+      "name": "Rupinder Kaur Aulakh",
+      "verifiedOn": "2026-12-07",
+      "source": "https://invictusschool.edu.in/"
+    },
     "iqraa-american-school|kuwait": {
       "name": "Ms. Shaima Al-Farhan",
       "verifiedOn": "2026-10-28",
@@ -1161,10 +1536,25 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.iics.k12.tr/head-of-school-message/"
     },
+    "ivy-collegiate-academy|taiwan": {
+      "name": "Christos Perez",
+      "verifiedOn": "2026-12-07",
+      "source": "https://ica.ivyjhs.tc.edu.tw/about-ica/admin-faculty/"
+    },
     "jakarta-intercultural-school|indonesia": {
       "name": "Maya Nelson",
       "verifiedOn": "2026-10-28",
       "source": "https://www.jisedu.or.id/about/school-leadership"
+    },
+    "jayshree-periwal-international-school|india": {
+      "name": "Manisha Razdan",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.jpischool.com"
+    },
+    "jogjakarta-community-school|indonesia": {
+      "name": "Amber Breen",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.jogjacommunityschool.org/welcome"
     },
     "john-mcglashan-college|new-zealand": {
       "name": "Dr Aaron Columbus",
@@ -1201,6 +1591,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.kas.tw/welcome/"
     },
+    "kardinia-international-college|australia": {
+      "name": "Catherine Lockhart",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.kardinia.vic.edu.au/contact/news"
+    },
     "kellett-school-pok-fu-lam-prep|hong-kong": {
       "name": "Paul Tough",
       "verifiedOn": "2026-10-28",
@@ -1216,10 +1611,25 @@
       "verifiedOn": "2026-10-28",
       "source": "https://kentcollegeegypt.com/mr-robin-silk/"
     },
+    "kinabalu-international-school|malaysia": {
+      "name": "Sam Gipson",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.kis.edu.my/"
+    },
+    "kincoppal-rose-bay-school|australia": {
+      "name": "Erica Thomas",
+      "verifiedOn": "2026-12-07",
+      "source": "https://krb.nsw.edu.au"
+    },
     "king-henry-viii-college|malaysia": {
       "name": "Martin Davis",
       "verifiedOn": "2026-10-28",
       "source": "https://kinghenryviii.edu.my/welcome-from-head-of-school"
+    },
+    "king-s-college-india|india": {
+      "name": "Paul James Page",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.kingscollegeindia.in/"
     },
     "king-s-college-international-school-bangkok|thailand": {
       "name": "Mrs Sarah Raffray",
@@ -1256,6 +1666,16 @@
       "verifiedOn": "2026-10-28",
       "source": "https://kingsvattanacville.com/"
     },
+    "king-s-school|india": {
+      "name": "Elizabeth Jacob",
+      "verifiedOn": "2026-12-07",
+      "source": "https://thekingsschool.in/"
+    },
+    "kingston-college|pakistan": {
+      "name": "Naila Farrukh",
+      "verifiedOn": "2026-12-07",
+      "source": "https://kingston.edu.pk/"
+    },
     "kis-international-school-reignwood-park|thailand": {
       "name": "Julie Lawton",
       "verifiedOn": "2026-10-28",
@@ -1271,6 +1691,16 @@
       "verifiedOn": "2026-10-28",
       "source": "https://kohanainternationalschool.com/principal/"
     },
+    "kolej-tuanku-ja-afar|malaysia": {
+      "name": "Sarah Chesworth",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.ktj.edu.my/contact"
+    },
+    "korea-christian-international-school|south-korea": {
+      "name": "Joshua Lee",
+      "verifiedOn": "2026-12-07",
+      "source": "https://kcis.ac/school/principal-message/"
+    },
     "korea-international-school-pangyo-campus|south-korea": {
       "name": "Dr. SunShik Min",
       "verifiedOn": "2026-10-28",
@@ -1280,6 +1710,16 @@
       "name": "Mr. Justin Barg",
       "verifiedOn": "2026-10-28",
       "source": "https://www.kkfs.org/about-kkfs/history/"
+    },
+    "kpis-international-school|thailand": {
+      "name": "Ben Edmunds",
+      "verifiedOn": "2026-12-07",
+      "source": "https://kpis.ac.th/valueVisionMission"
+    },
+    "krabi-international-school|thailand": {
+      "name": "Verity Suen",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.krabiinternationalschool.com/meet-the-team"
     },
     "kyoto-international-school|japan": {
       "name": "Matt Topliss",
@@ -1296,10 +1736,20 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.lpehochiminh.com/en/about/few-words-directors/"
     },
+    "labuan-international-school|malaysia": {
+      "name": "Fadlin Aimuni",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.lis.edu.my/About-Us/Principals-Message"
+    },
     "lady-elizabeth-school|spain": {
       "name": "Chris Akin",
       "verifiedOn": "2026-10-28",
       "source": "https://www.ladyelizabethschool.com"
+    },
+    "lauriston-girls-school|australia": {
+      "name": "Sabine Partington",
+      "verifiedOn": "2026-12-07",
+      "source": "https://lauriston.vic.edu.au"
     },
     "le-petite-ecole-singapore|singapore": {
       "name": "Fabrice Humann",
@@ -1356,10 +1806,20 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.malverncollegetokyo.jp/about-us/headmasters-welcome/"
     },
+    "manchester-international-school|india": {
+      "name": "Rajesh Vasudevan",
+      "verifiedOn": "2026-12-07",
+      "source": "https://manchesters.in/the-people-behind-the-vision"
+    },
     "manila-japanese-school|philippines": {
       "name": "Watanabe Madoka",
       "verifiedOn": "2026-10-28",
       "source": "https://www.mjs.ph/en/principals-message"
+    },
+    "marcellin-college|new-zealand": {
+      "name": "Rosanna Fouhy",
+      "verifiedOn": "2026-12-07",
+      "source": "https://marcellin.school.nz"
     },
     "marist-brothers-international-school|japan": {
       "name": "Shawn Hutchinson",
@@ -1375,6 +1835,11 @@
       "name": "Simon Burbury",
       "verifiedOn": "2026-10-28",
       "source": "https://www.marlboroughcollegemalaysia.org/about-us/masters-welcome/"
+    },
+    "matarau-school|new-zealand": {
+      "name": "Tom Clarkson",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.matarau.school.nz/school/principals-message/"
     },
     "medan-independent-school|indonesia": {
       "name": "Matthew Gaetano",
@@ -1426,10 +1891,20 @@
       "verifiedOn": "2026-10-28",
       "source": "https://mis.edu.om/contact-us"
     },
+    "mussoorie-international-school|india": {
+      "name": "Shalu Babbar’s",
+      "verifiedOn": "2026-12-07",
+      "source": "https://misindia.net/awards-celebrations.php"
+    },
     "myanmar-international-school-yangon|myanmar": {
       "name": "Lynda Howe",
       "verifiedOn": "2026-12-06",
       "source": "https://yangon.misy.edu.mm/"
+    },
+    "myis-international-school|thailand": {
+      "name": "Khanum Thampi",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.myis.ac.th/about-us/leadership-teachers"
     },
     "nagoya-international-school|japan": {
       "name": "Matthew Parr",
@@ -1480,6 +1955,11 @@
       "name": "Dr. Thong Weng Hing",
       "verifiedOn": "2026-10-28",
       "source": "https://www.nis.edu.my/about-nis/principal"
+    },
+    "noblesse-international-school|philippines": {
+      "name": "James McKone",
+      "verifiedOn": "2026-12-07",
+      "source": "https://nis.com.ph/about-us/"
     },
     "nord-anglia-international-school-dubai|united-arab-emirates": {
       "name": "Kenny Duncan",
@@ -1541,6 +2021,21 @@
       "verifiedOn": "2026-10-28",
       "source": "https://oakmeadow.ac.th/pages/leadership-team"
     },
+    "oakridge-international-school-gachibowli|india": {
+      "name": "Dipika Rao",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.oakridge.in/gachibowli/"
+    },
+    "oakridge-international-school|philippines": {
+      "name": "Tom Watson",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.ois.edu.ph/careers-at-oakridge/"
+    },
+    "oasis-international-school-kuala-lumpur|malaysia": {
+      "name": "Passport Country",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.ois.edu.my/about-us/our-faculty-and-staff"
+    },
     "okinawa-christian-school-international|japan": {
       "name": "Megan Roe",
       "verifiedOn": "2026-10-28",
@@ -1561,6 +2056,21 @@
       "verifiedOn": "2026-10-28",
       "source": "https://oyis.org/about-us/our-leadership/"
     },
+    "otago-girls-high-school|new-zealand": {
+      "name": "Bridget Davidson",
+      "verifiedOn": "2026-12-07",
+      "source": "https://otagogirls.school.nz/why-oghs/our-people"
+    },
+    "our-lady-victories-catholic-school|philippines": {
+      "name": "Fidel Ferrer",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.olvcs.edu.ph/contact-us/contact-information"
+    },
+    "pacific-american-school|taiwan": {
+      "name": "Pamela Chu",
+      "verifiedOn": "2026-12-07",
+      "source": "https://pacificamerican.org/head-of-school/"
+    },
     "papakura-high-school|new-zealand": {
       "name": "Simon Craggs",
       "verifiedOn": "2026-10-28",
@@ -1576,10 +2086,20 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.pembridgehall.co.uk/our-school/our-team"
     },
+    "pensmith-school|thailand": {
+      "name": "Antony Baroni",
+      "verifiedOn": "2026-12-07",
+      "source": "https://pensmithschool.com/principals-message/"
+    },
     "perse-school-singapore|singapore": {
       "name": "Mark Preece",
       "verifiedOn": "2026-10-28",
       "source": "https://www.perse.edu.sg/our-team/leadership/"
+    },
+    "perth-college-anglican-school-girls|australia": {
+      "name": "Sarah McGarry",
+      "verifiedOn": "2026-12-07",
+      "source": "https://perthcollege.wa.edu.au/about/principals-welcome/"
     },
     "picacho-mcgregor-school|mexico": {
       "name": "Dr. Justin Reynolds",
@@ -1600,6 +2120,16 @@
       "name": "Rachel Keys",
       "verifiedOn": "2026-10-28",
       "source": "https://ptis.ac.th/welcome-from-head-of-school/"
+    },
+    "presbyterian-ladies-college-plc|australia": {
+      "name": "Emma Burgess",
+      "verifiedOn": "2026-12-07",
+      "source": "https://plc.vic.edu.au/about/leadership"
+    },
+    "prince-alfred-college|australia": {
+      "name": "David Roberts",
+      "verifiedOn": "2026-12-07",
+      "source": "https://pac.edu.au/about/our-people/"
     },
     "qingdao-no-1-international-school-shandong-province|china": {
       "name": "Dr Brian Brumsickle",
@@ -1676,6 +2206,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.reigategrammar-istanbul.com/headmasters-welcome/"
     },
+    "reigate-grammar-school-kuala-lumpur|malaysia": {
+      "name": "Phillip Bailey",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.reigategrammar.edu.my/meet-our-team"
+    },
     "reigate-grammar-school-vietnam|vietnam": {
       "name": "Mr Shaun Fenton",
       "verifiedOn": "2026-10-28",
@@ -1685,6 +2220,16 @@
       "name": "Mr. Andy Roberts",
       "verifiedOn": "2026-10-28",
       "source": "https://renaissance.edu.vn/welcome-message-from-head-of-school/"
+    },
+    "renew-school|new-zealand": {
+      "name": "Barend Blom",
+      "verifiedOn": "2026-12-07",
+      "source": "https://renew.school.nz/oversight/staff/"
+    },
+    "ris-swiss-section-deutschsprachige-schule-bangkok|thailand": {
+      "name": "Christian Vogel",
+      "verifiedOn": "2026-12-07",
+      "source": "https://ris-swiss-section.org/leadership-team-teachers"
     },
     "rising-oaks-international-school-bangkok|thailand": {
       "name": "Mr. Jagnain Singh Malhotra",
@@ -1701,10 +2246,20 @@
       "verifiedOn": "2026-10-28",
       "source": "http://www.riversideschool.cz/"
     },
+    "rose-park-primary-school|australia": {
+      "name": "Dora Iuliano",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.roseparkps.sa.edu.au/"
+    },
     "royal-english-programme-school|thailand": {
       "name": "Mr. Grant Gibson",
       "verifiedOn": "2026-10-28",
       "source": "https://repsbanchang.com/welcome/"
+    },
+    "rp-goenka-international-school|india": {
+      "name": "Mark Fox",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.rpgis.in/leadership/"
     },
     "rushmore-american-school|united-arab-emirates": {
       "name": "Emma Baker",
@@ -1731,6 +2286,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.marsden.school.nz/"
     },
+    "santa-maria-college|australia": {
+      "name": "Jennifer Oaten",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.santamaria.wa.edu.au/"
+    },
     "satit-bilingual-school-rangsit-university|thailand": {
       "name": "Mr Wayne Harding",
       "verifiedOn": "2026-10-28",
@@ -1751,10 +2311,20 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.scotscollege.school.nz/about/headmasters-welcome"
     },
+    "scots-school-albury|australia": {
+      "name": "Mark Hemphill",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.scotsalbury.nsw.edu.au/about-us-2/160-years-interview-with-bill-schultz"
+    },
     "seisen-international-school|japan": {
       "name": "Colette Rogers",
       "verifiedOn": "2026-10-28",
       "source": "https://www.seisen.com/about/leadership"
+    },
+    "sek-ecuador-international-school|ecuador": {
+      "name": "Pilar Collar",
+      "verifiedOn": "2026-12-07",
+      "source": "https://sekquito.com/en/about-us/"
     },
     "sek-los-valles-international-school|ecuador": {
       "name": "Manuel Carrasco",
@@ -1771,6 +2341,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://slkbali-lollypop.com/about_us"
     },
+    "seoul-international-school-sis|south-korea": {
+      "name": "James Gerhard",
+      "verifiedOn": "2026-12-07",
+      "source": "https://siskorea.org/about/leadership"
+    },
     "seoul-scholars-international|south-korea": {
       "name": "Paul Yoon",
       "verifiedOn": "2026-10-28",
@@ -1785,6 +2360,16 @@
       "name": "Mr. Andrew Hamilton",
       "verifiedOn": "2026-10-28",
       "source": "https://sbis.edu.my/homepage/introduction/"
+    },
+    "seth-anandram-jaipuria-school-kanpur|india": {
+      "name": "Ganesh Tiwari",
+      "verifiedOn": "2026-12-07",
+      "source": "https://jaipuriakanpur.edu.in/principals-message/"
+    },
+    "shamrock-international-school|india": {
+      "name": "Namwaya Mutali",
+      "verifiedOn": "2026-12-07",
+      "source": "https://shamrockinternational.org/principals-message/"
     },
     "shanghai-american-school|china": {
       "name": "James Nelligan",
@@ -1801,10 +2386,20 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.smicschool.com/about/leadership/"
     },
+    "sheikh-zayed-international-academy-islamabad|pakistan": {
+      "name": "Wafaa Abdul Ghaffar",
+      "verifiedOn": "2026-12-07",
+      "source": "https://szia.ae/about-us/"
+    },
     "shenzhen-college-international-education|china": {
       "name": "Neil Mobsby",
       "verifiedOn": "2026-10-28",
       "source": "https://www.scie.com.cn/welcome-from-principal/"
+    },
+    "shinagawa-international-school|japan": {
+      "name": "Gamze Abis",
+      "verifiedOn": "2026-12-07",
+      "source": "https://sistokyo.jp/about-us/safeguarding"
     },
     "shrewsbury-international-school-india|india": {
       "name": "Mr. Dominic Tomalin",
@@ -1815,6 +2410,11 @@
       "name": "Barry Sutherland",
       "verifiedOn": "2026-10-28",
       "source": "https://shrewsbury.edu.kh/meet-our-team/"
+    },
+    "siam-international-school|thailand": {
+      "name": "Jan Botha",
+      "verifiedOn": "2026-12-07",
+      "source": "https://siamis.ac.th/"
     },
     "siam-singapore-international-school|thailand": {
       "name": "Ms. Christina Chan",
@@ -1835,6 +2435,11 @@
       "name": "Mr. Tran Thanh Tam",
       "verifiedOn": "2026-10-28",
       "source": "https://cantho.sis.edu.vn/who-we-are/academic-team/"
+    },
+    "singapore-international-school-chiangmai|thailand": {
+      "name": "Daniel Maxwell",
+      "verifiedOn": "2026-12-07",
+      "source": "https://sisb.ac.th/singapore-international-school-chiangmai/"
     },
     "singapore-international-school-danang|vietnam": {
       "name": "Mr. Bradman Philip McCarthy",
@@ -1861,15 +2466,30 @@
       "verifiedOn": "2026-10-28",
       "source": "https://vungtau.sis.edu.vn/who-we-are/academic-team/"
     },
+    "sish-international-high-school|singapore": {
+      "name": "Amos Lee",
+      "verifiedOn": "2026-12-07",
+      "source": "https://sish.edu.sg/international-high-school/cambridge-international-programmes/"
+    },
     "soka-international-school-malaysia|malaysia": {
       "name": "Dr Wendy Yee",
       "verifiedOn": "2026-10-28",
       "source": "https://sism.edu.my/"
     },
+    "somerset-college-gold-coast|australia": {
+      "name": "Chris Ivey",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.somerset.qld.edu.au/our-college/leadership-and-board"
+    },
     "southbridge-international-school-cambodia|cambodia": {
       "name": "Louisa Condorelli",
       "verifiedOn": "2026-10-28",
       "source": "https://www.sisc.edu.kh/about-us/"
+    },
+    "southfields-international-christian-academe-centrum|philippines": {
+      "name": "Benjamin Solonia",
+      "verifiedOn": "2026-12-07",
+      "source": "https://southfields.edu.ph/about/"
     },
     "spectrum-international-school|malaysia": {
       "name": "Dr. Essra Mahmoud",
@@ -1880,6 +2500,11 @@
       "name": "Leigh O’Hara",
       "verifiedOn": "2026-10-28",
       "source": "https://www.spgsibangkok.com/headmaster.php"
+    },
+    "spgs-international-school-singapore|singapore": {
+      "name": "William Forse",
+      "verifiedOn": "2026-12-07",
+      "source": "https://spgssingapore.edu.sg/about/welcome-from-the-head-of-school/"
     },
     "springbank-school|new-zealand": {
       "name": "Tina Hallowes",
@@ -1906,10 +2531,25 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.standrewssukhumvit.com/"
     },
+    "st-andrews-samakee-international-school|thailand": {
+      "name": "Monica Sudhirak",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.standrews-samakee.com/"
+    },
     "st-christopher-s-international-school|malaysia": {
       "name": "Martin Towse",
       "verifiedOn": "2026-10-28",
       "source": "https://www.scips.org.my/working/staff-profiles-2/"
+    },
+    "st-constantine-s-international-school|tanzania": {
+      "name": "Yasir Patel",
+      "verifiedOn": "2026-12-07",
+      "source": "https://scis.sc.tz/about-us/welcome/"
+    },
+    "st-francis-methodist-school|singapore": {
+      "name": "Lee Hak Boon",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.sfms.edu.sg/about-us/sfms-international/"
     },
     "st-george-madrid|spain": {
       "name": "Paul Crouch",
@@ -1950,6 +2590,16 @@
       "name": "Ben Skeen",
       "verifiedOn": "2026-10-28",
       "source": "https://www.stpauls.school.nz/page/headmasters-welcome"
+    },
+    "st-paul-s-school|india": {
+      "name": "Bernadette Tilaka Benjamin",
+      "verifiedOn": "2026-12-07",
+      "source": "https://stpaulsayanagar.com"
+    },
+    "st-peter-s-school|new-zealand": {
+      "name": "Jason Speedy",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.stpeters.school.nz/our-people"
     },
     "st-stephen-s-international-school-khao-yai-campus|thailand": {
       "name": "John Rolfe",
@@ -2011,6 +2661,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.tas.edu.tw/about/school-leadership"
     },
+    "taiwan-adventist-international-school|taiwan": {
+      "name": "Fillmor Salvan",
+      "verifiedOn": "2026-12-07",
+      "source": "https://tais.tw/en/about-tais/facultystaff/"
+    },
     "takapuna-normal-intermediate|new-zealand": {
       "name": "Zane Wilson",
       "verifiedOn": "2026-10-30",
@@ -2036,6 +2691,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://thaiinternationalschool.ac.th/about-tis/"
     },
+    "tips-coimbatore|india": {
+      "name": "Rita Gopikrishnan",
+      "verifiedOn": "2026-12-07",
+      "source": "https://coimbatore.tipsglobeducate.com/about-us/"
+    },
     "tls-academy|singapore": {
       "name": "Ms Esther Koh",
       "verifiedOn": "2026-10-28",
@@ -2046,10 +2706,25 @@
       "verifiedOn": "2026-10-28",
       "source": "https://www.tokyoips.com/head-of-school/"
     },
+    "tokyo-west-international-school|japan": {
+      "name": "Daniel Prieto",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.tokyowest.jp/about/"
+    },
     "tokyo-ymca-international-school|japan": {
       "name": "Christopher Konitz",
       "verifiedOn": "2026-10-28",
       "source": "https://tokyo.ymca.or.jp/tyis/about_welcome.html"
+    },
+    "trinity-catholic-college|new-zealand": {
+      "name": "Kate Nicholson",
+      "verifiedOn": "2026-12-07",
+      "source": "https://trinity.school.nz/about/principals-message"
+    },
+    "tsi-international-school|thailand": {
+      "name": "Graham Lonie",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.tsi.ac.th/our-school/head-of-schools-welcome/"
     },
     "tsinglan-school|china": {
       "name": "Wenping Li",
@@ -2076,6 +2751,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://uia.jp/about-us/"
     },
+    "ulsan-hyundai-international-school|south-korea": {
+      "name": "Dan Green",
+      "verifiedOn": "2026-12-07",
+      "source": "https://uhis.or.kr/principals-welcome/"
+    },
     "uluwatu-school|indonesia": {
       "name": "Cherry Saraswati",
       "verifiedOn": "2026-10-28",
@@ -2096,6 +2776,11 @@
       "verifiedOn": "2026-10-28",
       "source": "https://uas.edu.kw/our-school/assistant-superintendents-message/"
     },
+    "universal-wisdom-school|india": {
+      "name": "Ana Dominguez",
+      "verifiedOn": "2026-12-07",
+      "source": "https://www.universalwisdomschool.in/"
+    },
     "uppingham-hung-yen|vietnam": {
       "name": "Kirsty J Lowery",
       "verifiedOn": "2026-10-28",
@@ -2105,6 +2790,11 @@
       "name": "Cory Carson",
       "verifiedOn": "2026-10-28",
       "source": "https://www.uaa.k12.tr/en/Icerik/okul-yoneticilerimizin-mesaji/305/"
+    },
+    "uum-international-school-melaka|malaysia": {
+      "name": "Roquia Haq",
+      "verifiedOn": "2026-12-07",
+      "source": "https://uumism.edu.my/academic-staff/"
     },
     "uwc-south-east-asia-east-campus-uwcsea-east|singapore": {
       "name": "Seema Desai",
