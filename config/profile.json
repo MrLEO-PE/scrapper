@@ -35,6 +35,8 @@
   "availability": "My contract ends in July 2027, so I can start in **August 2027**.",
   "availableFrom": "2027-08",
   "websiteLine": "You can see my teaching style, videos and apps on {website}",
+  "//adaptLine": "Leo, 2026-12-07: when an advert asks for a curriculum I have not taught (IB, A Level, BTEC, British), say I adapt, short. Curricula listed are only those in the method sheet; never name the one asked for.",
+  "adaptLine": "I have planned and taught PE across many curricula, including Cambridge IGCSE, the UK curriculum, IPC, IMYC and the French National Curriculum, which makes me quick to adapt to a new programme.",
   "//calendar": "Leo's Google Calendar booking page (2026-12-07), so a school can pick a time for a call. Linked as 'my calendar' in the closing.",
   "calendar": "https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ11Q0hKM7vBpK0yiiDR-LuG1bPSrLuwYa0ArmGAq8NLKKyOyT_Zzx2xGRr4KRUNXlhDS6f_kgG0",
   "closing": "I have attached my CV. Thank you for your time. I would welcome a short call to discuss how I could contribute to your PE department; you can choose a time in {calendar}",

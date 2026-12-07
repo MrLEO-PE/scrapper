@@ -278,3 +278,15 @@ test("the closing links my calendar so a school can book a call", async () => {
   assert.match(html, /<a href="https:\/\/calendar\.google\.com\/calendar\/u\/0\/appointments\/schedules\/[A-Za-z0-9_-]+">my calendar<\/a>\./);
   assert.match(html, /<a href="https:\/\/mrleo-pe\.github\.io\/CV\/">my website<\/a>\./);
 });
+
+test("an advert asking for a curriculum I have not taught says I adapt, and no longer holds the letter", async () => {
+  const { draftEmail } = await import("../src/export/email.ts");
+  const d = draftEmail({ role: "PE Teacher", school: "Test School", advertText: "Experience of the IB PYP and A Level PE is essential." });
+  assert.equal(d.flags.filter((f) => /advert asks for/.test(f)).length, 0);
+  assert.match(d.body, /I have planned and taught PE across many curricula, including Cambridge IGCSE/);
+  assert.doesNotMatch(d.body.replace(/including[^.]*\./, ""), /\bIB\b|A Level/);
+  const plain = draftEmail({ role: "PE Teacher", school: "Test School", advertText: "Teach PE across the school." });
+  assert.doesNotMatch(plain.body, /many curricula/);
+  const doe = draftEmail({ role: "PE Teacher", school: "Test School", advertText: "Lead the Duke of Edinburgh award." });
+  assert.ok(doe.flags.some((f) => /Duke of Edinburgh/.test(f)));
+});

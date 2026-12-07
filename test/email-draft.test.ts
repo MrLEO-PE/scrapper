@@ -52,7 +52,7 @@ test("no fact about the school: the letter is still written, and says so in its 
 });
 
 test("a flag is never written into the letter", () => {
-  const d = draftEmail({ ...complete, advertText: "Start January 2027. IB MYP required." });
+  const d = draftEmail({ ...complete, advertText: "Start January 2027. Duke of Edinburgh required." });
   assert.ok(d.flags.length >= 2);
   for (const f of d.flags) assert.ok(!d.body.includes(f));
 });
@@ -66,8 +66,10 @@ test("flags a start date earlier than my availability", () => {
 });
 
 test("flags what the advert asks for that my profile does not hold", () => {
-  const d = draftEmail({ ...complete, advertText: "IB MYP experience essential." });
-  assert.ok(d.flags.some((f) => /IB MYP/.test(f)));
+  const d = draftEmail({ ...complete, advertText: "Duke of Edinburgh experience essential." });
+  assert.ok(d.flags.some((f) => /Duke of Edinburgh/.test(f)));
+  // A curriculum I have not taught is answered in the letter instead (adaptLine), not flagged.
+  assert.ok(!draftEmail({ ...complete, advertText: "IB MYP experience essential." }).flags.some((f) => /IB MYP/.test(f)));
 });
 
 test("never claims what the profile does not: no PYP, MYP, football or swimming certificate", () => {

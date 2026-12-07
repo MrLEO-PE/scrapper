@@ -74,6 +74,8 @@ export interface Profile {
   availableFrom: string;
   websiteLine: string;
   closing: string;
+  /** Said when the advert asks for a curriculum I have not taught: how widely I have planned PE. */
+  adaptLine?: string;
   /** My booking page; {calendar} in the closing becomes "my calendar", linked. */
   calendar?: string;
   applyOpening: string;
@@ -342,11 +344,17 @@ export function buildLetter(i: LetterInputs): DraftEmail {
     .sort((a, b) => Number(b.key === duty?.key) - Number(a.key === duty?.key))
     .map((b) => `• ${b.text}`);
 
+  // A curriculum I have not taught (IB, A Level, BTEC, British) no longer holds the letter: it says I adapt
+  // (Leo, 2026-12-07), and never claims that curriculum. Any other gap still holds it.
+  let adapt: string | null = null;
   if (advert) {
     const clash = startClash(advert, profile.availableFrom);
     if (clash) flags.push(`${clash}, but I am free from ${profile.availableFrom}`);
     const fit = assessFit(advert, profile.qualifications ?? []);
-    for (const gap of fit.gaps) flags.push(`advert asks for ${gap}, which is not in my profile`);
+    for (const gap of fit.gaps) {
+      if (profile.adaptLine && /^(?:IB\b|A Level|BTEC|British curriculum)/.test(gap)) adapt = profile.adaptLine;
+      else flags.push(`advert asks for ${gap}, which is not in my profile`);
+    }
   }
 
   const marked = [
@@ -355,6 +363,7 @@ export function buildLetter(i: LetterInputs): DraftEmail {
     `${opening} ${profile.intro}`,
     "",
     ...(shownHook ? [shownHook, ""] : []),
+    ...(adapt ? [adapt, ""] : []),
     `**${profile.bringHeading ?? "WHAT I WOULD BRING"}**`,
     ...bullets,
     "",
