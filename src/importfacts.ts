@@ -11,12 +11,14 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { fetchText } from "./core/http.ts";
 import { htmlToText } from "./core/text.ts";
 import { log } from "./core/logger.ts";
 import { closeDb, getDb } from "./store/db.ts";
 
-interface Row { key: string; type: string; quote: string; url: string }
+/** scanned: the row came from the values scan (values-*.csv), which read the quote off that page itself. */
+interface Row { key: string; type: string; quote: string; url: string; scanned: boolean }
 
 /** RFC-4180-ish: quoted fields may hold commas, doubled quotes and newlines. */
 function parseCsv(text: string): string[][] {
@@ -93,14 +95,24 @@ export function shapeFact(quote: string, schoolName: string): string | null {
 const norm = (s: string) =>
   s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").replace(/[\s.…]+$/, "").trim();
 
-async function onPage(url: string, quote: string): Promise<boolean> {
+/** Whether the quote is on the page; null when the page would not load from here. */
+async function onPage(url: string, quote: string): Promise<boolean | null> {
   const html = await fetchText(url, { retries: 1, soft: true, timeoutMs: 15000, label: `fact ${url}` });
-  return !!html && norm(htmlToText(html)).includes(norm(quote));
+  return html ? norm(htmlToText(html)).includes(norm(quote)) : null;
+}
+
+/**
+ * The quote is on its page. Many school sites refuse GitHub's servers; a values-scan row whose page
+ * will not load here was still read word for word off that page by the scan, so it counts as checked.
+ * A page that loads without the quote is rejected either way.
+ */
+async function checked(r: Row, text: string): Promise<boolean> {
+  return (await onPage(r.url, text)) ?? r.scanned;
 }
 
 export async function importFacts(files: string[], apply: boolean): Promise<void> {
   const rows: Row[] = files.flatMap((f) =>
-    parseCsv(readFileSync(f, "utf8")).slice(1).map(([key, type, quote, url]) => ({ key: key ?? "", type: type ?? "", quote: quote ?? "", url: url ?? "" })));
+    parseCsv(readFileSync(f, "utf8")).slice(1).map(([key, type, quote, url]) => ({ key: key ?? "", type: type ?? "", quote: quote ?? "", url: url ?? "", scanned: basename(f).startsWith("values-") })));
   const db = getDb();
   db.exec("PRAGMA busy_timeout = 30000");
   const school = db.prepare("SELECT name, school_hook, pe_hook, provenance_json FROM schools WHERE school_key = ?");
@@ -136,7 +148,7 @@ export async function importFacts(files: string[], apply: boolean): Promise<void
       if (/^I\b/.test(quote)) { note("review", "", "a first-person pupil pledge, not the school speaking"); continue; }
       const kind = r.type === "mission" ? "mission" : r.type === "vision" ? "vision" : "values";
       const vhook = `states its ${kind} as “${quote}”`;
-      if (!(await onPage(r.url, quote))) { note("rejected", vhook, "quote not found on the cited page"); continue; }
+      if (!(await checked(r, quote))) { note("rejected", vhook, "quote not found on the cited page"); continue; }
       if (apply) {
         const prov = { ...(s.provenance_json ? JSON.parse(s.provenance_json) : {}), schoolHook: { confidence: 0.95, source: `school's own words, ${r.url}` } };
         override.run(vhook, JSON.stringify(prov), r.key);
@@ -153,7 +165,7 @@ export async function importFacts(files: string[], apply: boolean): Promise<void
       if (/[㐀-鿿À-ÿ]/.test(quote) || /\.\.\.|…|[“”"]/.test(quote) || quote.length < 30 || quote.length > 220 || words < 6 || words > 30) { note("review", "", "careers line not English, cut off or too long/short"); continue; }
       if (s.school_hook?.startsWith("states its")) { note("skipped", "", "school already has a value line"); continue; }
       const shook = `says on its careers page “${quote}”`;
-      if (!(await onPage(r.url, quote))) { note("rejected", shook, "quote not found on the cited page"); continue; }
+      if (!(await checked(r, quote))) { note("rejected", shook, "quote not found on the cited page"); continue; }
       if (apply) {
         const prov = { ...(s.provenance_json ? JSON.parse(s.provenance_json) : {}), schoolHook: { confidence: 0.9, source: `school's careers page, ${r.url}` } };
         override.run(shook, JSON.stringify(prov), r.key);
@@ -170,7 +182,7 @@ export async function importFacts(files: string[], apply: boolean): Promise<void
       const phook = `competing in the ${name}`;
       // It replaces a weaker PE fact (a facility, a list of activities), never another league or sports programme.
       if (/^(?:competing in|your sports programme)/.test((s as { pe_hook?: string | null }).pe_hook ?? "")) { note("skipped", phook, "school already has a league or sports programme"); continue; }
-      if (!(await onPage(r.url, name))) { note("rejected", phook, "league not found on the cited page"); continue; }
+      if (!(await checked(r, name))) { note("rejected", phook, "league not found on the cited page"); continue; }
       if (apply) {
         const prov = { ...(s.provenance_json ? JSON.parse(s.provenance_json) : {}), peHook: { confidence: 0.9, source: `school's own page, ${r.url}` } };
         writePe.run(phook, JSON.stringify(prov), r.key);
@@ -185,7 +197,7 @@ export async function importFacts(files: string[], apply: boolean): Promise<void
     const hook = shapeFact(r.quote, s.name);
     if (!hook) { note("review", "", "not English, a group or a plain claim: no safe phrase"); continue; }
     if (hook.length < 12 || hook.length > 110) { note("rejected", hook, "bad length"); continue; }
-    if (!(await onPage(r.url, r.quote))) { note("rejected", hook, "quote not found on the cited page"); continue; }
+    if (!(await checked(r, r.quote))) { note("rejected", hook, "quote not found on the cited page"); continue; }
     if (apply) {
       const prov = { ...(s.provenance_json ? JSON.parse(s.provenance_json) : {}), schoolHook: { confidence: 0.9, source: `collected by hand, ${r.url}` } };
       write.run(hook, JSON.stringify(prov), r.key);

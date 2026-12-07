@@ -180,14 +180,14 @@
       {
         "name": "Tom Keenan",
         "checkedOn": "2026-12-07",
-        "why": "not found on the school's pages"
+        "why": "only in a job advert; school site blocks robots, checked 2026-12-07"
       }
     ],
     "pbiss-international-school|thailand": [
       {
         "name": "Chris Brewer",
         "checkedOn": "2026-12-07",
-        "why": "named only in a job advert"
+        "why": "only in a job advert; school site did not load, checked 2026-12-07"
       }
     ],
     "etonhouse-international-school-orchard|singapore": [
@@ -201,7 +201,28 @@
       {
         "name": "Larry Sinclair",
         "checkedOn": "2026-12-07",
-        "why": "not found on the school's pages"
+        "why": "not on the school's own leadership pages, checked 2026-12-07"
+      }
+    ],
+    "nexus-international-school-singapore|singapore": [
+      {
+        "name": "Karrie Dietz",
+        "checkedOn": "2026-12-07",
+        "why": "not on the school's own leadership pages, checked 2026-12-07"
+      }
+    ],
+    "hong-kong-international-school|hong-kong": [
+      {
+        "name": "Ron Roukema",
+        "checkedOn": "2026-12-07",
+        "why": "not on the school's own leadership pages, checked 2026-12-07"
+      }
+    ],
+    "international-school-kuala-lumpur|malaysia": [
+      {
+        "name": "Gail Shoppert",
+        "checkedOn": "2026-12-07",
+        "why": "not on the school's own leadership pages, checked 2026-12-07"
       }
     ]
   }
