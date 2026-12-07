@@ -1,6 +1,6 @@
 {
   "//": "Everything the letters say about YOU comes from this file and nothing else. Source: Leo_Sevin_Cover_Letter_Model_and_Method.pdf. Edit a claim here, never in code. If it is not written here, no letter will say it.",
-  "//never": "Never claim: PYP/MYP, health teaching, skiing, a swimming teaching certificate, IGCSE results this year, football. Head of Year only if the advert asks.",
+  "//never": "Never claim: PYP/MYP, health teaching, skiing, a swimming teaching certificate, IGCSE results this year, football, A Level PE (Leo, 2026-12-07: no experience of Cambridge A Level, whatever the method sheet lists). Head of Year only if the advert asks.",
   "name": "Leo SEVIN",
   "website": "https://mrleo-pe.github.io/CV/",
   "websiteLabel": "my website",
@@ -10,8 +10,8 @@
   "bulletsWhenNoHook": "",
   "valueBridge": "It is the same aim I bring to my PE teaching, with **online tools** that students and teachers use every day.",
   "noFactLine": "I believe students grow when they take responsibility for their own progress, and my **self-assessment app** puts them in charge of it.",
-  "//generalLine": "For a school with no line of its own (Leo, 2026-12-07: what I do and how I think, true in any school). Built only from lines already in this file: bridges.understanding, noFactLine, bridges.community. {school} is the school's name, or 'your schools'.",
-  "generalLine": "Three ideas guide my PE teaching, and I would bring them to {school}: students should understand why they move and train as they do, not only how; they grow when they take responsibility for their own progress, which my **self-assessment app** puts in their hands; and PE should bring students, teachers and parents together through house teams and school events.",
+  "//generalLine": "For a school with no line of its own (Leo, 2026-12-07: what I do and how I think, true in any school, led by assessment). Built only from lines already here and in the method sheet: clear expectations and assessment across sports and year groups, then noFactLine. {school} is the school's name, or 'your schools'.",
+  "generalLine": "I would bring to {school} what I bring to any school: clear expectations and assessment in every sport and year group. I believe students grow when they take responsibility for their own progress, and my **self-assessment app** puts them in charge of it.",
   "bullets": [
     {
       "key": "assessment",
@@ -69,8 +69,8 @@
     }
   ],
   "applyOpening": "I am applying for the {role} position at {school}.",
-  "speculativeOpening": "I am applying for a PE position at {school}.",
-  "groupOpening": "I am applying for PE positions across your schools: {school}.",
+  "speculativeOpening": "I am applying for a PE Teacher position at {school}.",
+  "groupOpening": "I am applying for PE Teacher positions across your schools: {school}.",
   "adBridges": {
     "assessment": "That is the system I have built: a **5 core skills holistic assessment with levels 1 to 4** for each sport and year group, and a self-assessment app where students rate themselves and I record my own assessment.",
     "events": "That is what I do now: I organise events in the JSAC and FOBISIA circuits, and at Saigon Star I led PE programming and introduced a House Team system.",

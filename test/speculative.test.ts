@@ -11,10 +11,10 @@ import { groupSpeculativeEmail, schoolFact, speculativeEmail } from "../src/expo
 test("opens with the speculative line, then who I am, with no role named", () => {
   const d = speculativeEmail({ school: "Harbour Pine International School", peHook: "the 25 metre pool" });
   assert.equal(d.subject, "Leo Sevin — Application: PE Teacher — Harbour Pine International School");
-  // The instructions: say it is an application for a PE position, then who I am.
-  assert.match(d.body, /I am applying for a PE position at Harbour Pine International School\. I am a PE teacher with 8 years/);
+  // No role named: it is an application for a PE Teacher position (Leo, 2026-12-07), then who I am.
+  assert.match(d.body, /I am applying for a PE Teacher position at Harbour Pine International School\. I am a PE teacher with 8 years/);
   // A bare facility is no reason to want a school: how I see PE stands in for it.
-  assert.match(d.body, /Three ideas guide my PE teaching, and I would bring them to Harbour Pine International School:/);
+  assert.match(d.body, /I would bring to Harbour Pine International School what I bring to any school: clear expectations and assessment/);
   assert.doesNotMatch(d.body, /25 metre pool/);
   assert.doesNotMatch(d.body, /writing speculatively|keep me in mind/);
 });
@@ -40,7 +40,7 @@ test("a league comes before a general school fact", () => {
 test("a founding year gives way to how I see PE", () => {
   const d = speculativeEmail({ school: "Harbour Pine", schoolHook: "was founded in 1974" });
   assert.doesNotMatch(d.body, /founded in 1974/);
-  assert.match(d.body, /I would bring them to Harbour Pine:/);
+  assert.match(d.body, /I would bring to Harbour Pine what I bring to any school:/);
 });
 
 test("leaves out the head's name rather than leaving a gap", () => {
@@ -92,9 +92,9 @@ test("the letter is signed in full and the website is one link", () => {
   assert.equal((d.body.match(/my website: https:\/\/mrleo-pe\.github\.io\/CV\//g) ?? []).length, 1);
 });
 
-test("a group letter says PE positions, not a speculative introduction", () => {
+test("a group letter says PE Teacher positions, not a speculative introduction", () => {
   const d = groupSpeculativeEmail({ schools: ["A School", "B School"] });
-  assert.match(d.body, /I am applying for PE positions across your schools: A School and B School\./);
+  assert.match(d.body, /I am applying for PE Teacher positions across your schools: A School and B School\./);
 });
 
 test("a fact that was cut off mid-sentence is left out, and flagged, not said back", () => {
