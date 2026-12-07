@@ -958,7 +958,9 @@ async function main(): Promise<void> {
       const cv = str(args, "cv") ?? process.env.CV_PATH;
       const targets = targetCountries();
       const schools = [...getSchools().values()].filter((s) => isTargetCountry(s.country, targets));
-      const r = writeReadyQueue(schools, cv, Number(str(args, "limit") ?? 15));
+      const r = await writeReadyQueue(schools, cv, Number(str(args, "limit") ?? 15));
+      // A count only: the Actions log is public, so no address is printed.
+      if (r.deadMail) log.warn(`${r.deadMail} letters held back: their address's domain takes no mail, so they would bounce`);
       log.ok(`${r.readyTotal} letters ready in all (${r.ready} queued today), ${r.notReady} still need a person  ->  ${r.path}`);
       if (!r.cvOk) log.warn(`CV not found${cv ? ` at ${cv}` : ""} - pass --cv "full path to CV.pdf" or set CV_PATH`);
       break;

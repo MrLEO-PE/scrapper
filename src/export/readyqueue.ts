@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
 import { byOrder, sendOrder } from "../match/payswell.ts";
+import { deadMailDomains, domainOf } from "./mailcheck.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
 export const SHEET_QUEUE_PATH = join(process.cwd(), "data", "sheet-queue.csv");
@@ -117,12 +118,15 @@ export function needsCheckMarkdown(schools: SchoolRow[], max = 150): string | nu
   ].join("\n");
 }
 
-export function writeReadyQueue(
+export async function writeReadyQueue(
   schools: SchoolRow[],
   cvPath: string | undefined,
   limit: number,
-): { ready: number; readyTotal: number; notReady: number; cvOk: boolean; path: string } {
-  const recipients = buildRecipients(schools);
+): Promise<{ ready: number; readyTotal: number; notReady: number; cvOk: boolean; path: string; deadMail: number }> {
+  const all = buildRecipients(schools);
+  // A letter to a domain that cannot take mail would bounce, and bounces hurt the Gmail account.
+  const dead = await deadMailDomains(all.map((r) => r.email));
+  const recipients = all.filter((r) => !dead.has(domainOf(r.email)));
   // Top school first: the Gmail sender writes in this order within each destination you pick.
   const rank = (r: Recipient) => sendOrder({ ...r.schools[0]!, rankShare: r.rankShare });
   recipients.sort((a, b) => byOrder(rank(a), rank(b)));
@@ -183,5 +187,5 @@ export function writeReadyQueue(
   const covered = new Set(recipients.flatMap((r) => r.schools.map((s) => s.school_key)));
   for (const s of schools) if (!covered.has(s.school_key)) rows.push([s.name, "", "", "", "no"]);
   writeFileSync(SHEET_QUEUE_PATH, ["School,Email,Letter,Sent,Already sent", ...rows.map((r) => r.map(cell).join(","))].join("\n"));
-  return { ready: ready.length, readyTotal: readyAll.length, notReady: recipients.length - readyAll.length, cvOk, path: READY_QUEUE_PATH };
+  return { ready: ready.length, readyTotal: readyAll.length, notReady: recipients.length - readyAll.length, cvOk, path: READY_QUEUE_PATH, deadMail: all.length - recipients.length };
 }
