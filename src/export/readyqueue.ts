@@ -13,6 +13,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
+import { byOrder, sendOrder } from "../match/payswell.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
 export const SHEET_QUEUE_PATH = join(process.cwd(), "data", "sheet-queue.csv");
@@ -39,6 +40,13 @@ export function letterHtml(marked: string): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">${out.join("")}</div>`;
 }
 
+/** A school written to in the last RESEND_DAYS gets no new letter; one written to before that may (Leo, 2026-12-07). */
+export const RESEND_DAYS = 60;
+
+export function writtenRecently(r: Pick<Recipient, "lastSent">, now = Date.now()): boolean {
+  return !!r.lastSent && now - Date.parse(r.lastSent.date) < RESEND_DAYS * 86_400_000;
+}
+
 /** Why a recipient is not ready, or null when it is. */
 export function notReadyReason(r: Recipient): string | null {
   if (r.missing.length) return `no letter: ${r.missing.join("; ")}`;
@@ -49,7 +57,7 @@ export function notReadyReason(r: Recipient): string | null {
   // or the league or sports programme it runs, read off its own site.
   const aboutThePost = r.hookKind === "advert" || r.hookKind === "seeks" || (r.hookKind === "pe" && /^(?:competing in|your sports programme)\b/.test(r.brief.peFact ?? ""));
   if (!aboutThePost && !r.brief.schoolFact?.startsWith("states its")) return "no value line from the school yet";
-  if (r.lastSent) return "already written to";
+  if (writtenRecently(r)) return "already written to in the last two months";
   if (r.skipped) return "marked not interested";
   if (r.appliedRecently) return "applied within 60 days";
   return null;
@@ -66,7 +74,7 @@ export const YOUR_LINE = "[YOUR LINE: one sentence on why this school — someth
 
 /** Why a letter waits for your line, or null when it is ready, already sent, or blocked for another reason. */
 export function toWriteReason(r: Recipient): string | null {
-  if (r.missing.length || r.lastSent || r.skipped || r.appliedRecently) return null;
+  if (r.missing.length || writtenRecently(r) || r.skipped || r.appliedRecently) return null;
   const why = notReadyReason(r);
   if (!why || !/^(?:no fact held|no value line|needs a check)/.test(why)) return null;
   return why.startsWith("needs a check") ? "head's name not confirmed, so the letter greets the team" : "no line about this school yet";
@@ -87,7 +95,7 @@ export function withYourLine(body: string): string {
  */
 export function needsCheckMarkdown(schools: SchoolRow[], max = 150): string | null {
   const rows = buildRecipients(schools)
-    .filter((r) => !r.lastSent && !r.skipped && notReadyReason(r)?.startsWith("needs a check:"))
+    .filter((r) => !writtenRecently(r) && !r.skipped && notReadyReason(r)?.startsWith("needs a check:"))
     .map((r) => {
       const link = r.brief.careersPage ?? r.brief.website;
       const cell = (s: string) => s.replace(/\|/g, "/").replace(/\s+/g, " ");
@@ -110,6 +118,9 @@ export function writeReadyQueue(
   limit: number,
 ): { ready: number; readyTotal: number; notReady: number; cvOk: boolean; path: string } {
   const recipients = buildRecipients(schools);
+  // Top school first: the Gmail sender writes in this order within each destination you pick.
+  const rank = (r: Recipient) => sendOrder({ ...r.schools[0]!, rankShare: r.rankShare });
+  recipients.sort((a, b) => byOrder(rank(a), rank(b)));
   const readyAll = recipients.filter((r) => !notReadyReason(r));
   const ready = readyAll.slice(0, limit);
   const cvOk = !!cvPath && existsSync(cvPath);

@@ -135,3 +135,9 @@ test("a school already written to at another of its addresses is not written to 
   assert.deepEqual(pick([l], { "info@school.org": true }, noTargets, 10), []);
   assert.deepEqual(pick([l], {}, noTargets, 10).map((x: any) => x.to), ["recruitment@school.org"]);
 });
+
+test("inside a country your cities come first as a group, then the queue's order (top school first), not the city order", () => {
+  const q = [letter("b1@x.org", "China", "Shanghai"), letter("o1@x.org", "China", "Wuhan"), letter("a1@x.org", "China", "Beijing"), letter("t1@x.org", "Thailand", "Bangkok")];
+  const t = { countries: ["china"], cities: ["beijing", "shanghai"], onlyTargets: false };
+  assert.deepEqual(pick(q, {}, t, 10).map((l: any) => l.to), ["b1@x.org", "a1@x.org", "o1@x.org", "t1@x.org"]);
+});

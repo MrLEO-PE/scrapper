@@ -33,13 +33,20 @@
  * ("jobs-sender-edits.json"), never in the repo, and your text replaces the
  * generated one when that letter goes.
  *
- * NEVER TWICE. An address is skipped when the log sheet has it, or when your
- * Gmail Sent folder already holds a message to it. It is logged before the
- * send, so a send that fails half-way is not retried: better one letter
- * missing than one sent twice. Errors are listed in the daily summary.
+ * NOT TWICE IN TWO MONTHS. A school is skipped when the log sheet or your Gmail
+ * Sent folder holds a letter to any of its addresses from the last RESEND_DAYS
+ * (60); after that it may get a new one. A letter is logged before the send, so
+ * a send that fails half-way is not retried: better one letter missing than one
+ * sent twice. Errors are listed in the daily summary.
+ *
+ * ORDER. Your countries in your order, your cities first inside each, then top
+ * school first (the queue's order). When a country you picked has no ready
+ * letter left, the daily summary says so first, so you can pick the next.
  */
 
 var HARD_STOP = 90; // a free Gmail account may send to about 100 recipients a day
+// A school written to in the last 60 days gets no new letter; one written to before that may (Leo, 2026-12-07).
+var RESEND_DAYS = 60;
 var APPLIED_LABEL = "Jobs/Applied";
 var DRAFT_LABEL = "Jobs/Draft";
 var LOG_NAME = "Jobs sender log";
@@ -132,20 +139,27 @@ function sendDaily() {
   if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
   var edits = readEdits_(p);
   var queue = readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits));
-  var letters = pickLetters_(applyEdits_(queue, edits, tickOnly_(p)), done, targets_(p), Math.max(0, room));
+  var t = targets_(p);
+  // Every letter that may go, top school first within each destination; today's number is taken from the top.
+  var candidates = pickLetters_(applyEdits_(queue, edits, tickOnly_(p)), done, t, 1e6);
+  var budget = Math.max(0, room);
 
   var cv = null;
   try { cv = p.CV_FILE_ID ? DriveApp.getFileById(p.CV_FILE_ID).getBlob() : null; } catch (err) { cv = null; }
   if (!cv && !dry) return summary_(p, dry, "nothing sent: CV_FILE_ID is missing or the file cannot be opened", [], []);
 
   var label = GmailApp.getUserLabelByName(dry ? DRAFT_LABEL : APPLIED_LABEL) || GmailApp.createLabel(dry ? DRAFT_LABEL : APPLIED_LABEL);
-  letters.forEach(function (l) {
+  var left = {};
+  candidates.forEach(function (l) { var c = String(l.country || "").toLowerCase(); left[c] = (left[c] || 0) + 1; });
+  for (var i = 0; i < candidates.length && lines.length + errors.length < budget; i++) {
+    var l = candidates[i];
     var email = l.to.toLowerCase();
-    // This address, or any other the school publishes: one school is written to once, whichever inbox.
-    var earlier = [email].concat(l.also || []).filter(function (a) { return GmailApp.search("in:sent to:" + a, 0, 1).length; })[0];
+    left[String(l.country || "").toLowerCase()]--;
+    // This address, or any other the school publishes, written to in the last RESEND_DAYS: skipped, and the next one takes its place.
+    var earlier = [email].concat(l.also || []).filter(function (a) { return GmailApp.search("in:sent to:" + a + " newer_than:" + RESEND_DAYS + "d", 0, 1).length; })[0];
     if (earlier) {
       sheet.appendRow([today, email, l.school || "", l.subject, "sent", "already in Gmail Sent (" + earlier + "), skipped"]);
-      return;
+      continue;
     }
     // Logged first: a send that fails half-way must not be tried again tomorrow.
     sheet.appendRow([today, email, l.school || "", l.subject, dry ? "draft" : "sent", ""]);
@@ -159,10 +173,20 @@ function sendDaily() {
       sheet.getRange(row, 5, 1, 2).setValues([["error", String(err).slice(0, 200)]]);
       errors.push(email + ": " + err);
     }
-  });
+  }
 
   if (!dry && lines.length && !p.FIRST_SEND_DATE) PropertiesService.getScriptProperties().setProperty("FIRST_SEND_DATE", today);
-  return summary_(p, dry, null, lines, errors);
+  return summary_(p, dry, null, lines, errors, finished_(p, t, left, readQueue_(p, "toWrite"), done));
+}
+
+/** One line per destination you picked that has no ready letter left, saying what happens next. */
+function finished_(p, t, left, toWrite, done) {
+  var names = String(p.TARGET_COUNTRIES || "").split(",").map(function (s) { return s.trim(); }).filter(String);
+  return names.filter(function (n) { return !(left[n.toLowerCase()] > 0); }).map(function (n) {
+    var waiting = pickLetters_(pickable_(toWrite), done, { countries: [n.toLowerCase()], cities: t.cities, onlyTargets: true }, 1e6).length;
+    return n + ": every ready letter has gone" + (waiting ? " (" + waiting + " more wait for a line about the school)" : "") +
+      ". Pick your next destination in the Sender tab" + (t.onlyTargets ? "; until then nothing more is sent." : "; meanwhile the sender goes on with your other countries, top school first.");
+  });
 }
 
 /**
@@ -250,7 +274,8 @@ function pickLetters_(letters, done, t, room) {
     if (t.onlyTargets && ((t.countries.length && c === t.countries.length) || (t.cities.length && y === t.cities.length))) return;
     keep.push({ l: l, c: c, y: y, i: i });
   });
-  keep.sort(function (a, b) { return a.c - b.c || a.y - b.y || a.i - b.i; });
+  // Your countries in your order; inside one, your cities as a group first; then the queue's order, top school first.
+  keep.sort(function (a, b) { return a.c - b.c || Number(a.y === t.cities.length) - Number(b.y === t.cities.length) || a.i - b.i; });
   return keep.slice(0, Math.max(0, room)).map(function (k) { return k.l; });
 }
 
@@ -410,7 +435,12 @@ function logSheet_() {
 /** Every address already written to (status sent or error); drafts too when `withDrafts`. */
 function loggedEmails_(sheet, withDrafts) {
   var out = {};
+  var tz = Session.getScriptTimeZone();
+  var since = Utilities.formatDate(new Date(Date.now() - RESEND_DAYS * 86400000), tz, "yyyy-MM-dd");
   sheet.getDataRange().getValues().slice(1).forEach(function (r) {
+    // Written to more than RESEND_DAYS ago: a new letter may go. A row without a date counts as recent.
+    var day = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, "yyyy-MM-dd") : String(r[0] || "");
+    if (day && day < since) return;
     var status = r[4];
     if (status === "sent" || status === "error" || (withDrafts && status === "draft")) out[String(r[1]).toLowerCase()] = true;
   });
@@ -449,16 +479,20 @@ function readQueue_(p, part) {
   return JSON.parse(DriveApp.getFileById(p.QUEUE_FILE_ID).getBlob().getDataAsString())[part || "letters"] || [];
 }
 
-function summary_(p, dry, note, lines, errors) {
+function summary_(p, dry, note, lines, errors, finished) {
   var to = p.SUMMARY_TO || Session.getEffectiveUser().getEmail();
   var head = note
     ? note
     : dry
       ? lines.length + " drafts made. DRY_RUN is on: nothing was sent. Read them in Gmail under " + DRAFT_LABEL + "."
       : lines.length + " letters sent, labelled " + APPLIED_LABEL + ".";
-  var body = [head, ""].concat(lines.map(function (s) { return "- " + s; }));
+  // A destination you picked is finished: said first, so the next one gets chosen.
+  var done = finished || [];
+  var body = done.concat(done.length ? [""] : [], [head, ""], lines.map(function (s) { return "- " + s; }));
   if (errors.length) body = body.concat(["", "Errors (these addresses will not be tried again; send by hand if you want):"], errors);
-  MailApp.sendEmail(to, "Applications " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "d MMM") + ": " + (note ? "nothing sent" : lines.length + (dry ? " drafts" : " sent")), body.join("\n"));
+  var subject = "Applications " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "d MMM") + ": " + (note ? "nothing sent" : lines.length + (dry ? " drafts" : " sent")) +
+    (done.length ? " — " + done.map(function (d) { return d.split(":")[0]; }).join(", ") + " done" : "");
+  MailApp.sendEmail(to, subject, body.join("\n"));
 }
 
 function json_(o) {

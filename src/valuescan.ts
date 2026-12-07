@@ -21,51 +21,21 @@ import { log } from "./core/logger.ts";
 import { isNeverFetch } from "./enrich/social.ts";
 import { closeDb, getSchools, type SchoolRow } from "./store/db.ts";
 import { buildRecipients } from "./export/recipients.ts";
-import { notReadyReason } from "./export/readyqueue.ts";
+import { notReadyReason, writtenRecently } from "./export/readyqueue.ts";
 import { plausibleValue } from "./export/hooktrust.ts";
 import { isTargetCountry, targetCountries } from "./directoryconfig.ts";
-import { salaryToUsdAverage } from "./enrich/salary.ts";
-import { loadFxRates, toUsd } from "./enrich/fx.ts";
+import { paysWell, scanOrder } from "./match/payswell.ts";
+import { loadFxRates } from "./enrich/fx.ts";
 
 const OUT = "data/values-scan.jsonl";
 const RESCAN_DAYS = 60;
 const LINK = /mission|vision|value|ethos|philosoph|about|who-?we-?are|guiding|statement|our-?school|welcome/i;
 const HEAD = /\b(mission|vision|values|core values|ethos)(?: statement)?\b/gi;
-/** Your order after the well-paying schools; every other target country follows. */
-const FIRST_COUNTRIES = ["china", "vietnam", "malaysia", "indonesia"];
-/** About 3,000 USD a month. An advertised figure may be gross; that is the best evidence there is. */
-const WELL_PAID_USD_YEAR = 36_000;
-/**
- * Where no salary is published, top yearly tuition stands in for what a school can pay.
- * shortcut: a rule of thumb, not a fact about any school (it orders the work, it is never
- * written in a letter); replace it when enough schools publish salaries to calibrate it.
- */
-const HIGH_FEE_USD_YEAR = 20_000;
-
 interface Found { key: string; type: string; quote: string; url: string }
 /** v 2: the careers page was read too, for schools with no value line. A school read before that is read once more. */
 interface Result { key: string; found: Found | null; pages: number; at?: string; v?: number }
 
-type Money = Pick<SchoolRow, "salary_json" | "salary_basis" | "fee_high" | "fee_currency">;
-
-/** A published salary of about 3,000 USD a month or more, or failing one, top fees of 20,000 USD a year. */
-export function paysWell(s: Money): boolean {
-  if (s.salary_json && /^(?:advert|advert-text|job-pack|school-site)$/.test(s.salary_basis ?? "")) {
-    try {
-      const usd = salaryToUsdAverage(JSON.parse(s.salary_json));
-      if (usd != null) return usd >= WELL_PAID_USD_YEAR;
-    } catch { /* unreadable figure: fall back to fees */ }
-  }
-  const fee = s.fee_high ? toUsd(s.fee_high, s.fee_currency) : null;
-  return fee != null && fee >= HIGH_FEE_USD_YEAR;
-}
-
-/** Sort key: well-paying first, then your country order, then the dearest school first. */
-export function scanOrder(s: Money & { country: string | null }): [number, number, number] {
-  const c = FIRST_COUNTRIES.indexOf((s.country ?? "").trim().toLowerCase());
-  const fee = s.fee_high ? toUsd(s.fee_high, s.fee_currency) ?? 0 : 0;
-  return [paysWell(s) ? 0 : 1, c < 0 ? FIRST_COUNTRIES.length : c, -fee];
-}
+export { paysWell, scanOrder } from "./match/payswell.ts";
 
 /** The sentence after a Mission / Vision / Values heading, when import-facts would take it; else null. */
 export function valueAfterHeading(text: string): { type: string; quote: string } | null {
@@ -194,7 +164,7 @@ async function main() {
   const want = new Map<string, SchoolRow>();
   for (const r of buildRecipients([...all.values()])) {
     const why = notReadyReason(r) ?? "";
-    if (r.lastSent || r.skipped || !/^(?:no fact held|no value line)/.test(why)) continue;
+    if (writtenRecently(r) || r.skipped || !/^(?:no fact held|no value line)/.test(why)) continue;
     for (const s of r.schools) {
       const row = all.get(s.school_key);
       if (row?.website && !isNeverFetch(row.website) && !done.has(s.school_key) && isTargetCountry(row.country, targets)) want.set(s.school_key, row);

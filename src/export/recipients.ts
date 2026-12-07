@@ -173,8 +173,11 @@ export function buildRecipients(allSchools: SchoolRow[], sentLogPath?: string, s
     const rankShare = placed && rankOf ? placed.country_rank! / rankOf : null;
     const rankBasis = placed?.rank_basis ? (RANK_BASIS_LABEL[placed.rank_basis as keyof typeof RANK_BASIS_LABEL] ?? null) : null;
     // Written to before at any address these schools publish counts: a second address is still the same school.
-    const rec = sentLog.get(email) ?? schools.flatMap((s) => [s.career_email, s.contact_email, s.school_email, ...(s.known_addresses ?? [])])
-      .map((a) => (a ? sentLog.get(a.toLowerCase()) : undefined)).find(Boolean);
+    // The most recent send wins, so the two-month rule counts from the last letter, whichever inbox it went to.
+    const rec = [email, ...schools.flatMap((s) => [s.career_email, s.contact_email, s.school_email, ...(s.known_addresses ?? [])])]
+      .map((a) => (a ? sentLog.get(a.toLowerCase()) : undefined))
+      .filter((x): x is SentRecord => !!x)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
     const keys = new Set(schools.map((s) => s.school_key));
     const applications = [...decided.applied.values()]
       .filter((e) => e.school_key && keys.has(e.school_key))
