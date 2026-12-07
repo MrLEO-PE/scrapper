@@ -37,8 +37,34 @@ const NOT_A_SCHOOL_ADDRESS =
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9@.\s-]/g, " ");
 
+/** Pages written by job boards, agencies and aggregators: an address there may be the agent's or another branch's. */
+const THIRD_PARTY_PAGE =
+  /(?:^|\.)(?:tes|teast|teachaway|teacherhorizons|seekteachers|schrole|searchassociates|toptutorjob|eslcafe|tavily|wishlistjobs|indeed|glassdoor|jobstreet|seek|linkedin|cloudfront)\.[a-z.]+$/i;
+const FREE_MAILBOX = /@(?:gmail|googlemail|yahoo|hotmail|outlook|live|qq|163|126|sina|sohu|foxmail|naver|daum|yandex)\./i;
+/** "kings-school" from www.kings-school.com.cn: the label a school's addresses and site share. */
+const siteLabel = (host: string) => {
+  const parts = host.toLowerCase().replace(/^www\./, "").split(".");
+  const tail = parts.length > 2 && /^(?:com|edu|ac|org|net|co|sch|gov)$/.test(parts[parts.length - 2]!) ? 3 : 2;
+  return parts[parts.length - tail] ?? "";
+};
+
+/**
+ * Whether an address found on a page may be taken for this school. On a job board, agency or
+ * aggregator page only the school's own domain counts; where the school's site is known, the
+ * address must share its domain, or be a free mailbox the school's own text named.
+ */
+export function addressFits(email: string, pageUrl: string, website: string | null, onOwnDomain: boolean): boolean {
+  const domain = email.split("@")[1] ?? "";
+  let pageHost = "";
+  try { pageHost = new URL(pageUrl).hostname; } catch { /* unreadable */ }
+  if (THIRD_PARTY_PAGE.test(pageHost) && !onOwnDomain) return false;
+  if (FREE_MAILBOX.test(email)) return !THIRD_PARTY_PAGE.test(pageHost);
+  if (!website) return true;
+  try { return siteLabel(new URL(website).hostname) === siteLabel(domain); } catch { return true; }
+}
+
 /** The addresses a page ties to this school (see the header). */
-export function addressesForSchool(name: string, url: string, text: string): DiscoveredEmail[] {
+export function addressesForSchool(name: string, url: string, text: string, website: string | null = null): DiscoveredEmail[] {
   const words = distinctiveWords(name);
   if (!words.length) return [];
   const flat = norm(text);
@@ -54,7 +80,7 @@ export function addressesForSchool(name: string, url: string, text: string): Dis
       const ownStretch = before.slice(before.lastIndexOf("@") + 1);
       named = words.every((w) => new RegExp(`\\b${w}\\b`).test(ownStretch));
     }
-    if (onOwnDomain || named) out.push(classifyEmail(e.email, url, "search"));
+    if ((onOwnDomain || named) && addressFits(e.email, url, website, onOwnDomain)) out.push(classifyEmail(e.email, url, "search"));
   }
   return out;
 }
@@ -64,7 +90,6 @@ interface Tried { key: string; at: string; found: boolean; url?: string }
 async function main() {
   const args = process.argv.slice(2);
   const limit = Number(args[args.indexOf("--limit") + 1]) || 10;
-  if (!searchKey()) return log.info("no SCRAPPER_SEARCH_KEY: the email search is skipped");
   const cutoff = new Date(Date.now() - RETRY_DAYS * 86_400_000).toISOString().slice(0, 10);
   const tried = new Set(
     (existsSync(OUT) ? readFileSync(OUT, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Tried) : [])
@@ -82,6 +107,20 @@ async function main() {
   log.step(`Searching the web for an address: ${todo.length} schools (of ${all.length - reached.size} with none)`);
 
   const db = getDb();
+  // Addresses found under earlier, looser rules are checked again; one that fails is removed.
+  const clear = db.prepare("UPDATE schools SET career_email = NULLIF(career_email, ?), school_email = NULLIF(school_email, ?), provenance_json = ? WHERE school_key = ?");
+  for (const s of all) {
+    const prov = s.provenance_json ? JSON.parse(s.provenance_json) : {};
+    const page = /published on (\S+)/.exec(prov.searchEmail?.source ?? "")?.[1];
+    const email = (s.career_email ?? s.school_email ?? "").toLowerCase();
+    if (!page || !email) continue;
+    const own = distinctiveWords(s.name).some((w) => w.length >= 4 && (email.split("@")[1] ?? "").split(".")[0]!.includes(w));
+    if (!NOT_A_SCHOOL_ADDRESS.test(email) && addressFits(email, page, s.website, own)) continue;
+    delete prov.searchEmail;
+    clear.run(email, email, JSON.stringify(prov), s.school_key);
+    log.info(`  removed ${s.name.slice(0, 50)}: its address failed the stricter check`);
+  }
+  if (!searchKey()) { closeDb(); return log.info("no SCRAPPER_SEARCH_KEY: the email search is skipped"); }
   const save = db.prepare(
     `UPDATE schools SET career_email = COALESCE(career_email, ?), school_email = COALESCE(school_email, ?), provenance_json = ? WHERE school_key = ?`,
   );
@@ -91,7 +130,7 @@ async function main() {
     const where = [s.city, s.country].filter(Boolean).join(" ");
     const { pages, ok } = await searchPages(`"${s.name}" ${where} email recruitment teacher job`);
     if (!ok) continue; // a search that could not run says nothing: try again next run
-    const hits = pages.flatMap((p) => addressesForSchool(s.name, p.url, p.text).map((e) => ({ ...e, page: p.url })));
+    const hits = pages.flatMap((p) => addressesForSchool(s.name, p.url, p.text, s.website).map((e) => ({ ...e, page: p.url })));
     const best = hits.sort((a, b) => b.score - a.score)[0];
     if (best) {
       const career = best.kind === "careers" || best.kind === "hr" ? best.email : null;

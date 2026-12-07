@@ -25,3 +25,13 @@ test("an address the page does not tie to the school, or a job board's, is never
   assert.deepEqual(emails("Harbour Pine International School", "Harbour Pine International School vacancy, apply via jobs@tes.com"), []);
   assert.deepEqual(emails("International School", "International School: info@x.com"), []);
 });
+
+test("a job board's or agency's page gives only an address on the school's own domain; a known site must match", async () => {
+  const { addressFits } = await import("../src/emailsearch.ts");
+  assert.equal(addressFits("cv@toptutorjob.cn", "https://www.toptutorjob.com/school/x", "https://www.swis.cn/", false), false);
+  assert.equal(addressFits("eslhiring@foxmail.com", "https://teast.co/job/abc", "https://www.i-s-d.org/", false), false);
+  assert.equal(addressFits("admissions@basis.ac.th", "https://tavily.com/knowledge/x", "https://biwh.basischina.com/", true), false);
+  assert.equal(addressFits("recruitment@kings-school.com.cn", "https://www.tes.com/jobs/1", "https://www.kings-school.com.cn/en/", true), true);
+  assert.equal(addressFits("info@dspeking.cn", "https://news.example.org/a", "http://www.dspeking.de/", true), true);
+  assert.equal(addressFits("hr123@qq.com", "https://www.someschool-news.cn/a", "https://www.x.cn/", false), true);
+});
