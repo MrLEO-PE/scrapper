@@ -170,3 +170,10 @@ test("one follow-up, 10 to 14 days after a letter that went, never twice, never 
   assert.match(text, /my calendar: https:\/\/calendar\.google\.com\//);
   assert.match(gs.followUpText_(due[0], true), /<a href="https:\/\/calendar\.google\.com\/[^"]+">my calendar<\/a>/);
 });
+
+test("a Chinese or Japanese automatic reply is not an answer", () => {
+  assert.equal(gs.replyKind_("talent@buaa.edu.cn", "自動回復: Leo Sevin — Application: PE Teacher — Beihang University"), "auto");
+  assert.equal(gs.replyKind_("hr@x.cn", "自动回复：Leo Sevin — Application"), "auto");
+  assert.equal(gs.replyKind_("hr@x.jp", "自動返信: Leo Sevin"), "auto");
+  assert.equal(gs.replyKind_("hr@x.cn", "Re: Leo Sevin — Application: PE Teacher"), "reply");
+});

@@ -389,7 +389,7 @@ function addresses_(header) {
 /** A bounce, an automatic reply, or a person answering. */
 function replyKind_(from, subject) {
   if (/^(?:postmaster|mailer-daemon|mail-daemon)@/i.test(from) || /undeliverable|delivery (?:status|failure|has failed)|returned mail|could not be delivered/i.test(subject)) return "bounce";
-  if (/automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office|自动答复|自動回覆|abwesenheit|réponse automatique|respuesta automática/i.test(subject)) return "auto";
+  if (/automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office|自[动動](?:答复|回[复覆復]|應答|返信)|abwesenheit|réponse automatique|respuesta automática/i.test(subject)) return "auto";
   return "reply";
 }
 
@@ -646,7 +646,12 @@ function summary_(p, dry, note, lines, errors, finished) {
   var body = done.concat(done.length ? [""] : [], [head, ""], lines.map(function (s) { return "- " + s; }));
   if (errors.length) body = body.concat(["", "Errors (these addresses will not be tried again; send by hand if you want):"], errors);
   var subject = "Applications " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "d MMM") + ": " + (note ? "nothing sent" : lines.length + (dry ? " drafts" : " sent")) +
-    (done.length ? " — " + done.map(function (d) { return d.split(":")[0]; }).join(", ") + " done" : "");
+    (function () {
+      // Only the destinations that are finished go in the subject, never the other notes.
+      var names = done.filter(function (d) { return / every ready letter has gone/.test(d); }).map(function (d) { return d.split(":")[0]; });
+      var answers = done.filter(function (d) { return /^- /.test(d); }).length;
+      return (answers ? " — " + answers + " answer" + (answers > 1 ? "s" : "") : "") + (names.length ? " — " + names.join(", ") + " done" : "");
+    })();
   MailApp.sendEmail(to, subject, body.join("\n"));
 }
 
