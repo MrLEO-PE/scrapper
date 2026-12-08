@@ -26,3 +26,11 @@ test("a bounced address is passed over for the school's next one; none left mean
   assert.equal(usableAddress("HR@gone.edu", ["info@school.edu"], (a) => bounced.has(a)), "info@school.edu");
   assert.equal(usableAddress("hr@gone.edu", [], (a) => bounced.has(a)), null);
 });
+
+test("a job board's or agency's address is never a school's", async () => {
+  const { AGENCY_ADDRESS } = await import("../src/export/mailcheck.ts");
+  assert.ok(AGENCY_ADDRESS.test("cv@toptutorjob.cn"));
+  assert.ok(AGENCY_ADDRESS.test("jobs@mail.teachaway.com"));
+  assert.ok(!AGENCY_ADDRESS.test("hr@seoulacademy.org"));
+  assert.ok(!AGENCY_ADDRESS.test("hr@testschool.edu"));
+});

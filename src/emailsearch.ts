@@ -25,7 +25,7 @@ import { distinctiveWords, searchKey, searchPages } from "./enrich/findsite.ts";
 import { closeDb, getDb, getSchools, type SchoolRow } from "./store/db.ts";
 import { buildRecipients } from "./export/recipients.ts";
 import { alsoFor } from "./export/readyqueue.ts";
-import { loadBounced, usableAddress } from "./export/mailcheck.ts";
+import { AGENCY_ADDRESS, loadBounced, usableAddress } from "./export/mailcheck.ts";
 import { targetCountries, isTargetCountry } from "./directoryconfig.ts";
 import { scanOrder } from "./match/payswell.ts";
 import { log } from "./core/logger.ts";
@@ -104,7 +104,7 @@ async function main() {
   // A school whose every known address bounced counts as having none.
   const bounced = loadBounced();
   const reached = new Set(buildRecipients(all)
-    .filter((r) => usableAddress(r.email, alsoFor(r), (a) => bounced.has(a)))
+    .filter((r) => usableAddress(r.email, alsoFor(r), (a) => bounced.has(a) || AGENCY_ADDRESS.test(a)))
     .flatMap((r) => r.schools.map((s) => s.school_key)));
   const todo = all
     .filter((s) => !reached.has(s.school_key) && !tried.has(s.school_key) && distinctiveWords(s.name).length)

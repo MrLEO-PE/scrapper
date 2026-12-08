@@ -42,6 +42,13 @@ export async function deadMailDomains(emails: string[], r: Resolver = dns): Prom
 }
 
 /**
+ * Addresses that belong to a job board, an agency or a recruiter, never to the school, however they were
+ * found (8 Dec: a scraped listing had stored cv@toptutorjob.cn as Shen Wai's own address). Never written to.
+ */
+export const AGENCY_ADDRESS =
+  /@(?:[a-z0-9-]+\.)*(?:tes|teachaway|teacherhorizons|seekteachers|edvectus|schrole|searchassociates|tieonline|wishlistjobs|teast|toptutorjob|eslcafe|echinacities|theworknplay|footprintsrecruiting|teachanywhere|linkedin|indeed|glassdoor|jobstreet|reed|eteach)\.[a-z.]+$/i;
+
+/**
  * Addresses a letter bounced from, as the Gmail sender reports them after each queue post
  * (data/bounced.jsonl, one {email, at} a line). They are never written to again.
  */

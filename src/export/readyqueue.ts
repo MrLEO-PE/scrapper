@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
 import { byOrder, sendOrder } from "../match/payswell.ts";
-import { deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
+import { AGENCY_ADDRESS, deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
 import { classifyEmail } from "../enrich/email.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
@@ -132,7 +132,7 @@ export async function writeReadyQueue(
   // An address that bounced, or on a domain that takes no mail, is passed over for the school's next one;
   // a school with none left gets no letter, and the web search looks for a new address.
   const bounced = loadBounced();
-  const unusable = (a: string) => bounced.has(a) || dead.has(domainOf(a));
+  const unusable = (a: string) => bounced.has(a) || dead.has(domainOf(a)) || AGENCY_ADDRESS.test(a);
   const recipients = all.flatMap((r) => {
     const to = usableAddress(r.email, alsoFor(r), unusable);
     return to ? [{ ...r, email: to }] : [];
