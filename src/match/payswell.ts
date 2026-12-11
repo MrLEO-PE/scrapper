@@ -46,9 +46,52 @@ export function scanOrder(s: Money & { country: string | null }): [number, numbe
  * Sending order, top school first: well-paying, then its place in its country (a share, so 3rd
  * of 40 beats 10th of 40 wherever the country), then the dearest. Unranked schools go last.
  */
-export function sendOrder(s: Money & { rankShare: number | null }): [number, number, number] {
+export function sendOrder(s: Money & { rankShare: number | null; package_score?: number | null }): [number, number, number] {
   const fee = s.fee_high ? toUsd(s.fee_high, s.fee_currency) ?? 0 : 0;
-  return [paysWell(s) ? 0 : 1, s.rankShare ?? 1, -fee];
+  return [payTier(s), s.rankShare ?? 1, -fee];
+}
+
+/**
+ * A language centre, a tutoring firm, a recruiter or a company: not an international school (Leo, 2026-12-11,
+ * "focus on international schools"). Explicit patterns on purpose: "The English College Dubai" and "Beijing
+ * SMIC Private School - English Track" are schools, so "english" alone never counts.
+ */
+const NOT_A_SCHOOL =
+  /(?:\b(?:i?tutor(?:s|ing|group)?|itutor\w*|study abroad|consulting|consultancy|recruit(?:ment|ing|ers?)|staffing|agency|company|education exchange|vipkid|qkids|lingoace|dada|blingabc|little fox|(?:training|language) (?:centre|center|organi[sz]ation)|language link|english (?:first|training|classroom|corner|centre|center)|(?:kids|best learning|houhai|landi|whales|apax|uncle sam|sesame street|american tpr|spark|morris allen)\s+english|ef (?:education|english|in)|co\.,? ?ltd)\b|(?:^|[\s,])ltd\b)/i;
+
+export function notASchool(names: string[]): boolean {
+  return names.length > 0 && names.every((n) => NOT_A_SCHOOL.test(n));
+}
+
+/** About 3,000 USD a month, the figure you set; only a published salary counts here, never a fee. */
+const WELL_PAID_USD_MONTH = WELL_PAID_USD_YEAR / 12;
+
+/** Published monthly pay in USD, or null when the school publishes a text only ("competitive") or nothing. */
+export function publishedUsdMonth(s: Money): number | null {
+  if (!s.salary_json || !/^(?:advert|advert-text|job-pack|school-site)$/.test(s.salary_basis ?? "")) return null;
+  try {
+    const usd = salaryToUsdAverage(JSON.parse(s.salary_json));
+    return usd == null ? null : usd / 12;
+  } catch { return null; }
+}
+
+/** A school that publishes pay below about 3,000 USD a month is left out; pay unknown stays in. */
+export function knownLowPay(s: Money): boolean {
+  const m = publishedUsdMonth(s);
+  return m != null && m < WELL_PAID_USD_MONTH;
+}
+
+/**
+ * How well the package pays, best first (Leo, 2026-12-11):
+ * 0 published pay of 3,000 USD+ a month with real benefits; 1 published pay of 3,000 USD+; 2 top fees of 20,000 USD+ a year
+ * (likely to pay well, unproven); 3 "competitive" with housing, flights or tax-free listed; 4 nothing known.
+ */
+export function payTier(s: Money & { package_score?: number | null }): 0 | 1 | 2 | 3 | 4 {
+  const m = publishedUsdMonth(s);
+  const benefits = (s.package_score ?? 0) >= 30;
+  if (m != null && m >= WELL_PAID_USD_MONTH) return benefits ? 0 : 1;
+  if (paysWell(s)) return 2;
+  return benefits ? 3 : 4;
 }
 
 export function byOrder(a: [number, number, number], b: [number, number, number]): number {

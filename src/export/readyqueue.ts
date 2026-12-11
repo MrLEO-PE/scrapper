@@ -13,7 +13,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
-import { byOrder, sendOrder } from "../match/payswell.ts";
+import { byOrder, knownLowPay, notASchool, sendOrder } from "../match/payswell.ts";
 import { AGENCY_ADDRESS, deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
 import { classifyEmail } from "../enrich/email.ts";
 
@@ -134,14 +134,16 @@ export async function writeReadyQueue(
   const bounced = loadBounced();
   const unusable = (a: string) => bounced.has(a) || dead.has(domainOf(a)) || AGENCY_ADDRESS.test(a);
   const recipients = all.flatMap((r) => {
+    // International schools only, and none that publishes pay under about 3,000 USD a month; pay unknown stays (Leo, 2026-12-11).
+    if (notASchool(r.schools.map((s) => s.name)) || r.schools.every((s) => knownLowPay(s))) return [];
     const to = usableAddress(r.email, alsoFor(r), unusable);
     return to ? [{ ...r, email: to }] : [];
   });
-  // Top school first: the Gmail sender writes in this order within each destination you pick.
+  // Best-paying package first, then top school: the Gmail sender writes in this order within each destination you pick.
   const rank = (r: Recipient) => sendOrder({ ...r.schools[0]!, rankShare: r.rankShare });
-  // A letter to an HR, careers or head's address goes before one to info@ or admissions@, where parents write (Leo, 2026-12-07).
+  // Within a pay tier, a letter to an HR, careers or head's address goes before one to info@ or admissions@, where parents write (Leo, 2026-12-07).
   const generalInbox = (r: Recipient) => (/^(?:careers|hr|principal)$/.test(classifyEmail(r.email, "", "").kind) ? 0 : 1);
-  recipients.sort((a, b) => generalInbox(a) - generalInbox(b) || byOrder(rank(a), rank(b)));
+  recipients.sort((a, b) => rank(a)[0] - rank(b)[0] || generalInbox(a) - generalInbox(b) || byOrder(rank(a), rank(b)));
   const readyAll = recipients.filter((r) => !notReadyReason(r));
   const ready = readyAll.slice(0, limit);
   const cvOk = !!cvPath && existsSync(cvPath);
