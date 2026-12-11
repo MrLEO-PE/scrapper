@@ -389,6 +389,9 @@ function addresses_(header) {
 /** A bounce, an automatic reply, or a person answering. */
 function replyKind_(from, subject) {
   if (/^(?:postmaster|mailer-daemon|mail-daemon)@/i.test(from) || /undeliverable|delivery (?:status|failure|has failed)|returned mail|could not be delivered/i.test(subject)) return "bounce";
+  // A no-reply sender, or a receipt ("we have received your application"), is a machine, not an answer.
+  if (/^(?:[^@]*[.+_-])?(?:no-?reply|do-?not-?reply|donotreply|mailer|notifications?)(?:[.+_-][^@]*)?@/i.test(from)) return "auto";
+  if (/receipt of (?:your )?application|application (?:received|receipt)|(?:we have |we've )?received your (?:application|email|cv)|acknowledg(?:e)?ment|thank you for (?:your )?(?:application|applying|your interest)|thanks for applying/i.test(subject)) return "auto";
   if (/automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office|自[动動](?:答复|回[复覆復]|應答|返信)|abwesenheit|réponse automatique|respuesta automática/i.test(subject)) return "auto";
   return "reply";
 }

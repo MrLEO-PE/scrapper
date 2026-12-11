@@ -177,3 +177,11 @@ test("a Chinese or Japanese automatic reply is not an answer", () => {
   assert.equal(gs.replyKind_("hr@x.jp", "自動返信: Leo Sevin"), "auto");
   assert.equal(gs.replyKind_("hr@x.cn", "Re: Leo Sevin — Application: PE Teacher"), "reply");
 });
+
+test("a receipt or a no-reply sender is a machine, not an answer", () => {
+  assert.equal(gs.replyKind_("recruiting@headstartphuket.com", "Receipt of Application / Reference Re: Leo Sevin — Application: PE Teacher"), "auto");
+  assert.equal(gs.replyKind_("recrutement+noreply@lfseoul.org", "Leo Sevin — Application: PE Teacher — Lycée Français de Séoul"), "auto");
+  assert.equal(gs.replyKind_("hr@school.edu", "Thank you for your application"), "auto");
+  assert.equal(gs.replyKind_("lynn.chen2@wellingtoncollege.cn", "Leo Sevin — Application: Teacher of Physical Education"), "reply");
+  assert.equal(gs.replyKind_("secretariat@lfbali.com", "RE: Leo Sevin — Application: PE Teacher — Lycée Français de Bali"), "reply");
+});

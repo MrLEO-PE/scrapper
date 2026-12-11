@@ -168,7 +168,7 @@ jobs:
         if: env.SENDER_URL != '' && env.SENDER_SECRET != ''
         continue-on-error: true
         run: |
-          node --experimental-strip-types --no-warnings src/cli.ts ready --limit 2000
+          node --experimental-strip-types --no-warnings src/cli.ts ready --limit 6000
           jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, also, subject, school, country, city, bodyHtml, bodyText}], toWrite: [(.toWrite // [])[] | {to, also, subject, school, country, city, why, bodyText}]}' \
             data/ready-queue.json > "$RUNNER_TEMP/queue.json"
           curl -sS -L --max-time 60 -H "Content-Type: application/json" -o "$RUNNER_TEMP/reply.json" -d @"$RUNNER_TEMP/queue.json" "$SENDER_URL"

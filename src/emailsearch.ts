@@ -50,19 +50,40 @@ const siteLabel = (host: string) => {
   return parts[parts.length - tail] ?? "";
 };
 
+/** Mailboxes that never hire: investors, sales, the press, a page's placeholder (doe@company.com). */
+const NOT_HIRING = /^(?:ir|investors?|investor[._-]?relations|sales|marketing|media|press|pr|import|export|doe|john\.doe|jane\.doe|test|example|webmaster|abuse|privacy|legal|billing)$/i;
+const hostOf = (url: string | null) => { try { return url ? new URL(url).hostname : ""; } catch { return ""; } };
+
+/** The school's name in a domain ("lis-chengdu.com" for Léman ... Chengdu). */
+export function carriesName(domain: string, words: string[]): boolean {
+  const label = siteLabel(domain);
+  return words.some((w) => w.length >= 4 && label.includes(w));
+}
+
+/** The page is the school's own: on its known site, or on a domain carrying its name. */
+export function pageIsSchools(pageUrl: string, website: string | null, words: string[]): boolean {
+  const host = hostOf(pageUrl);
+  if (!host) return false;
+  const site = hostOf(website);
+  return (!!site && siteLabel(site) === siteLabel(host)) || carriesName(host, words);
+}
+
 /**
- * Whether an address found on a page may be taken for this school. On a job board, agency or
- * aggregator page only the school's own domain counts; where the school's site is known, the
- * address must share its domain, or be a free mailbox the school's own text named.
+ * Whether an address found on a page may be taken for this school (8 Dec: a stricter check after a
+ * spot-check found investor-relations, placeholder and other companies' addresses):
+ *   - never a mailbox that does not hire (ir@, sales@, marketing@, doe@…) nor a job board's or agency's;
+ *   - on a job board, agency or aggregator page, only the school's own domain;
+ *   - a personal free mailbox (163, qq, outlook…) only when the school's own page published it;
+ *   - where the school's site is known the address must share its domain, and where it is not,
+ *     the address's domain must carry the school's name.
  */
-export function addressFits(email: string, pageUrl: string, website: string | null, onOwnDomain: boolean): boolean {
-  const domain = email.split("@")[1] ?? "";
-  let pageHost = "";
-  try { pageHost = new URL(pageUrl).hostname; } catch { /* unreadable */ }
-  if (THIRD_PARTY_PAGE.test(pageHost) && !onOwnDomain) return false;
-  if (FREE_MAILBOX.test(email)) return !THIRD_PARTY_PAGE.test(pageHost);
-  if (!website) return true;
-  try { return siteLabel(new URL(website).hostname) === siteLabel(domain); } catch { return true; }
+export function addressFits(email: string, pageUrl: string, website: string | null, onOwnDomain: boolean, pageOwn = false): boolean {
+  const [local = "", domain = ""] = email.toLowerCase().split("@");
+  if (NOT_HIRING.test(local) || AGENCY_ADDRESS.test(email)) return false;
+  if (THIRD_PARTY_PAGE.test(hostOf(pageUrl)) && !onOwnDomain) return false;
+  if (FREE_MAILBOX.test(email)) return pageOwn;
+  const site = hostOf(website);
+  return site ? siteLabel(site) === siteLabel(domain) : onOwnDomain;
 }
 
 /** The addresses a page ties to this school (see the header). */
@@ -73,8 +94,7 @@ export function addressesForSchool(name: string, url: string, text: string, webs
   const out: DiscoveredEmail[] = [];
   for (const e of extractEmails(text, url, "search")) {
     if (NOT_A_SCHOOL_ADDRESS.test(e.email)) continue;
-    const domain = e.email.split("@")[1] ?? "";
-    const onOwnDomain = words.some((w) => w.length >= 4 && domain.split(".")[0]!.includes(w));
+    const onOwnDomain = carriesName(e.email.split("@")[1] ?? "", words);
     let named = false;
     for (let at = flat.indexOf(e.email); at >= 0 && !named; at = flat.indexOf(e.email, at + 1)) {
       const before = flat.slice(Math.max(0, at - 300), at);
@@ -82,7 +102,7 @@ export function addressesForSchool(name: string, url: string, text: string, webs
       const ownStretch = before.slice(before.lastIndexOf("@") + 1);
       named = words.every((w) => new RegExp(`\\b${w}\\b`).test(ownStretch));
     }
-    if ((onOwnDomain || named) && addressFits(e.email, url, website, onOwnDomain)) out.push(classifyEmail(e.email, url, "search"));
+    if ((onOwnDomain || named) && addressFits(e.email, url, website, onOwnDomain, pageIsSchools(url, website, words))) out.push(classifyEmail(e.email, url, "search"));
   }
   return out;
 }
@@ -120,8 +140,9 @@ async function main() {
     const page = /published on (\S+)/.exec(prov.searchEmail?.source ?? "")?.[1];
     const email = (s.career_email ?? s.school_email ?? "").toLowerCase();
     if (!page || !email) continue;
-    const own = distinctiveWords(s.name).some((w) => w.length >= 4 && (email.split("@")[1] ?? "").split(".")[0]!.includes(w));
-    if (!NOT_A_SCHOOL_ADDRESS.test(email) && addressFits(email, page, s.website, own)) continue;
+    const words = distinctiveWords(s.name);
+    const own = carriesName(email.split("@")[1] ?? "", words);
+    if (!NOT_A_SCHOOL_ADDRESS.test(email) && addressFits(email, page, s.website, own, pageIsSchools(page, s.website, words))) continue;
     delete prov.searchEmail;
     clear.run(email, email, JSON.stringify(prov), s.school_key);
     log.info(`  removed ${s.name.slice(0, 50)}: its address failed the stricter check`);

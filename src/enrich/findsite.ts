@@ -44,6 +44,8 @@ const NOT_DISTINCTIVE = new Set([
   "vietnamese", "indonesian", "filipino", "european", "asian", "western",
   "eastern", "northern", "southern", "central", "global", "world", "modern",
   "new", "national", "city", "town", "united", "saint", "st",
+  // What a language centre calls itself: "American TPR English School" matched wallstreetenglish.com (8 Dec).
+  "english", "kids", "language", "languages", "training", "studio", "tutor", "tutoring", "teacher", "teachers",
 ]);
 
 const words = (name: string): string[] =>
