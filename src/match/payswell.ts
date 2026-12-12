@@ -57,7 +57,7 @@ export function sendOrder(s: Money & { rankShare: number | null; package_score?:
  * SMIC Private School - English Track" are schools, so "english" alone never counts.
  */
 const NOT_A_SCHOOL =
-  /(?:\b(?:i?tutor(?:s|ing|group)?|itutor\w*|study abroad|consulting|consultancy|recruit(?:ment|ing|ers?)|staffing|agency|company|education exchange|vipkid|qkids|lingoace|dada|blingabc|little fox|(?:training|language) (?:centre|center|organi[sz]ation)|language link|english (?:first|training|classroom|corner|centre|center)|(?:kids|best learning|houhai|landi|whales|apax|uncle sam|sesame street|american tpr|spark|morris allen)\s+english|ef (?:education|english|in)|co\.,? ?ltd)\b|(?:^|[\s,])ltd\b)/i;
+  /(?:\b(?:i?tutor(?:s|ing|group)?|itutor\w*|study abroad|consulting|consultancy|recruit(?:ment|ing|ers?)|staffing|agency|company|education exchange|vipkid|qkids|lingoace|dada|blingabc|little fox|(?:training|language) (?:centre|center|organi[sz]ation)|language link|english (?:first|1|one|training|classroom|corner|centre|center)|(?:kids|best learning|houhai|landi|whales|apax|uncle sam|sesame street|american tpr|spark|morris allen)\s+english|ef (?:education|english|in)|co\.,? ?ltd)\b|(?:^|[\s,])ltd\b)/i;
 
 export function notASchool(names: string[]): boolean {
   return names.length > 0 && names.every((n) => NOT_A_SCHOOL.test(n));

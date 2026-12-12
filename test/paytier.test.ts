@@ -6,7 +6,7 @@ const base = { salary_json: null, salary_basis: null, fee_high: null, fee_curren
 const pay = (usdYear: number) => ({ salary_json: JSON.stringify({ min: usdYear, max: usdYear, currency: "USD", period: "year" }), salary_basis: "advert" });
 
 test("language centres, tutoring firms and companies are not schools; real English-named schools are", () => {
-  for (const n of ["EF English First, Shenyang", "iTutorGroup", "Yuna Recruitment", "Little Fox Co., Ltd.", "Language Link Vietnam", "Luminary Education Consulting Ltd.", "Houhai English"]) assert.ok(notASchool([n]), n);
+  for (const n of ["English 1 Indonesia", "EF English First, Shenyang", "iTutorGroup", "Yuna Recruitment", "Little Fox Co., Ltd.", "Language Link Vietnam", "Luminary Education Consulting Ltd.", "Houhai English"]) assert.ok(notASchool([n]), n);
   for (const n of ["The English College Dubai", "Park House English School", "Beijing SMIC Private School - English Track", "Hangzhou Foreign Languages School", "Bangladesh International Tutorial - Gulshan", "Harrow International School Bangkok"]) assert.ok(!notASchool([n]), n);
 });
 
