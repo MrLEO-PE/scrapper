@@ -34,6 +34,7 @@ export function senderTabBody(places: Record<string, [string, number][]>): strin
 <p class="nr-lead">Which countries and cities get your letters first, how many a day, and practice or real.
 The settings live in your Google script, not on this public page. This browser only keeps the script's address and password.</p>
 <p id="snd-msg" class="snd-msg" role="status"></p>
+<div id="snd-toast" class="snd-toast" role="status" hidden></div>
 <script type="application/json" id="snd-data">${data}</script>
 
 <form id="snd-connect" class="snd-box">
@@ -91,6 +92,9 @@ export const SENDER_TAB_CSS = `
   .snd-box button.primary { background: var(--fg); color: var(--bg); }
   .snd-state { font-weight: 600; margin: 0; }
   .snd-state.real { color: #cf222e; }
+  .snd-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, 92vw); padding: 12px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; background: #1a7f37; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); z-index: 99; }
+  .snd-toast.bad { background: #cf222e; }
+  .snd-toast[hidden] { display: none; }
   .snd-msg { min-height: 1.2em; color: var(--muted); font-size: 13px; }
   .snd-countries { margin: 0; padding: 0 0 0 22px; align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
   .snd-countries:empty { display: none; }
@@ -127,6 +131,13 @@ export const SENDER_TAB_SCRIPT = `
   function schools(c) { return (PLACES[c] || []).reduce(function (t, x) { return t + x[1]; }, 0); }
   function cities(c) { return PLACES[c] || []; }
   function msg(t) { $("snd-msg").textContent = t; }
+  // A message at the top of the page is easy to miss from the Save button: say it where the eye is, for a few seconds.
+  var toastTimer;
+  function toast(t, bad) {
+    var el = $("snd-toast");
+    el.textContent = t; el.className = "snd-toast" + (bad ? " bad" : ""); el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 7000);
+  }
   function list(v) { return String(v || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(text, onclick) { var b = el("button", "nr-btn", text); b.type = "button"; b.onclick = onclick; return b; }
@@ -231,6 +242,7 @@ export const SENDER_TAB_SCRIPT = `
   function fail(e) {
     $("snd-connect").hidden = false;
     msg("Could not reach the script: " + e.message + ". Check the URL and secret, or redeploy the script.");
+    toast("Not saved: " + e.message, true);
   }
 
   function call(set) {
@@ -239,6 +251,11 @@ export const SENDER_TAB_SCRIPT = `
       .then(function (s) {
         show(s);
         msg(s.rejected.length ? "Not saved, not a valid value: " + s.rejected.join(", ") : set ? "Saved. The next run (6am Malaysia time) uses it." : "Connected.");
+        if (set) {
+          var n = function (k) { return (s.settings[k] || "").split(",").filter(function (x) { return x.trim(); }).length; };
+          toast(s.rejected.length ? "Not saved, not a valid value: " + s.rejected.join(", ")
+            : "✓ Saved at " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ": " + n("TARGET_COUNTRIES") + " countries, " + n("TARGET_CITIES") + " cities, " + (s.settings.DAILY_CAP || "ramp") + " a day, " + (s.dry ? "practice" : "REAL") + " mode. The next run (6am Malaysia time) uses it.", !!s.rejected.length);
+        }
         loadLetters();
       })
       .catch(fail);
