@@ -24,6 +24,31 @@ export interface VerifiedName {
   source?: string;
 }
 
+export const NAME_CHECK_PATH = join(process.cwd(), "data", "name-check.jsonl");
+
+/** One re-reading of a school's site: was the confirmed name still there? */
+export type NameCheck = { key: string; name: string; seen: boolean; at: string };
+
+/** Every re-reading, oldest first. */
+export function loadNameChecks(path: string = NAME_CHECK_PATH): NameCheck[] {
+  if (!existsSync(path)) return [];
+  const out: NameCheck[] = [];
+  for (const l of readFileSync(path, "utf8").split("\n")) {
+    if (!l) continue;
+    try { out.push(JSON.parse(l) as NameCheck); } catch { /* torn line */ }
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** "school|name" for each name the school's own site did not show on its last two readings: it is not used again. */
+export function goneNames(checks: NameCheck[]): Set<string> {
+  const by = new Map<string, boolean[]>();
+  for (const c of checks) by.set(c.key + "|" + c.name, [...(by.get(c.key + "|" + c.name) ?? []), c.seen]);
+  return new Set([...by].filter(([, s]) => s.length >= 2 && !s[s.length - 1] && !s[s.length - 2]).map(([k]) => k));
+}
+
+let gone: Set<string> | null = null;
+
 export const VERIFIED_PATH = process.env.SCRAPPER_VERIFIED_NAMES || join(process.cwd(), "config", "verified-names.json");
 
 /** A confirmation older than this is not trusted until it is renewed. */
@@ -60,6 +85,8 @@ export function verifiedFor(schoolKey: string | null | undefined, now = Date.now
   if (!v?.name?.trim()) return undefined;
   const on = Date.parse(v.verifiedOn);
   if (Number.isNaN(on) || now - on > VERIFIED_DAYS * 86_400_000) return undefined;
+  // Re-read twice on the school's own site and not found: the head has probably changed, so the letter greets the team.
+  if (path === VERIFIED_PATH) { gone ??= goneNames(loadNameChecks()); if (gone.has(schoolKey + "|" + v.name)) return undefined; }
   return v;
 }
 

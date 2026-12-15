@@ -137,6 +137,18 @@ jobs:
         run: node --experimental-strip-types --no-warnings src/emailsearch.ts --limit ${{ inputs.email_limit || '35' }}
 
       # Religious schools are left out of the queue (src/faithscan.ts reads each school's own site for faith wording).
+      # Schools that say on their careers page that they take no applications by email are left out of the queue and listed in the weekly issue.
+      - name: Read careers pages for portal-only schools
+        continue-on-error: true
+        timeout-minutes: 25
+        run: node --experimental-strip-types --no-warnings src/portalscan.ts --limit 300
+
+      # A head's name that the school's own site no longer shows is dropped: the letter greets the Principal and HR Team.
+      - name: Re-check head names on school sites
+        continue-on-error: true
+        timeout-minutes: 20
+        run: node --experimental-strip-types --no-warnings src/namecheck.ts --limit 200
+
       - name: Read school sites for faith wording
         continue-on-error: true
         timeout-minutes: 25
@@ -175,7 +187,7 @@ jobs:
         continue-on-error: true
         run: |
           node --experimental-strip-types --no-warnings src/cli.ts ready --limit 6000
-          jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, also, subject, school, country, city, bodyHtml, bodyText}], toWrite: [(.toWrite // [])[] | {to, also, subject, school, country, city, why, bodyText}]}' \
+          jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, also, subject, school, country, city, advert, bodyHtml, bodyText}], toWrite: [(.toWrite // [])[] | {to, also, subject, school, country, city, why, bodyText}]}' \
             data/ready-queue.json > "$RUNNER_TEMP/queue.json"
           curl -sS -L --max-time 60 -H "Content-Type: application/json" -o "$RUNNER_TEMP/reply.json" -d @"$RUNNER_TEMP/queue.json" "$SENDER_URL"
           rm -f "$RUNNER_TEMP/queue.json" data/ready-queue.json data/sheet-queue.csv
@@ -189,6 +201,10 @@ jobs:
               grep -qF "\"$a\"" data/bounced.jsonl || jq -cn --arg e "$a" --arg d "$(date -u +%F)" '{email: $e, at: $d}' >> data/bounced.jsonl
             done
             echo "Bounced addresses newly recorded: $(( $(wc -l < data/bounced.jsonl) - before ))"
+            # What the answering schools said (portal, no vacancy, no foreign teachers), kept by school, never by address.
+            curl -sS -L --max-time 150 -H "Content-Type: application/json" -o "$RUNNER_TEMP/outcomes.json" -d "$(jq -cn --arg s "$SENDER_SECRET" '{secret: $s, action: "outcomes"}')" "$SENDER_URL" || true
+            node --experimental-strip-types --no-warnings src/outcomes.ts record "$RUNNER_TEMP/outcomes.json" || true
+            rm -f "$RUNNER_TEMP/outcomes.json"
           else
             echo "::warning::The Gmail sender did not take the letters: $(head -c 200 "$RUNNER_TEMP/reply.json")"
           fi
@@ -261,7 +277,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f data/jobs.db data/address-book.jsonl data/values-scan.jsonl data/email-search.jsonl data/faith-scan.jsonl data/bounced.jsonl
+          git add -f data/jobs.db data/address-book.jsonl data/values-scan.jsonl data/email-search.jsonl data/faith-scan.jsonl data/portal-scan.jsonl data/name-check.jsonl data/outcomes.jsonl data/bounced.jsonl
           git add -A data/facts-inbox
 
           if git diff --staged --quiet; then

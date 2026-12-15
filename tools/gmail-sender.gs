@@ -122,6 +122,9 @@ function doPost(e) {
     return json_({ ok: true, sent: sentRows_(sheet), history: history_() });
   }
 
+  // What the answering schools said (portal, no vacancy, no foreigners): the workflow reads it after the queue post.
+  if (body.action === "outcomes") return json_({ ok: true, outcomes: outcomes_() });
+
   // Only the workflow's post replaces the queue; anything else must not wipe it.
   if (!Array.isArray(body.letters)) return json_({ ok: false, error: "unknown action" });
   var letters = body.letters.filter(function (l) { return l.to && l.subject && l.bodyHtml; });
@@ -326,7 +329,58 @@ function newReplies_(me) {
     })[0];
     if (!answer) return;
     th.addLabel(label);
-    out.push(answer.getFrom() + ": " + th.getFirstMessageSubject());
+    out.push(answer.getFrom() + ": " + th.getFirstMessageSubject() + outcomeNote_(replyOutcome_(freshText_(answer.getPlainBody()))));
+  });
+  return out;
+}
+
+/** An answer without the quoted letter under it: what the school wrote itself. */
+function freshText_(body) {
+  var t = String(body || "");
+  var cut = t.search(/\n\s*(?:On .{5,200} wrote:|-{2,}\s*Original Message|From:\s.+\n\s*(?:Sent|Date):)/i);
+  if (cut > 0) t = t.slice(0, cut);
+  return t.split("\n").filter(function (l) { return !/^\s*>/.test(l); }).join("\n");
+}
+
+/**
+ * What a school's answer means for the next letters (Leo, 2026-12-15): {kind, link}.
+ * "foreign": it will not hire foreign teachers. "vacancy": nothing open now. "portal": it takes applications on
+ * its own form or portal, not by email (link: the first web address in the answer). "" : anything else.
+ */
+function replyOutcome_(body) {
+  var t = String(body || "").replace(/\s+/g, " ");
+  var foreign = /(?:not|n't|unable|cannot|can't)[^.]{0,60}(?:hire|employ|sponsor|recruit|accept)[^.]{0,40}(?:foreign|overseas|non-(?:local|resident)|expat)|(?:local|resident) (?:candidates|teachers|staff|applicants) only|only (?:hire|recruit|accept|consider) (?:local|resident)/i;
+  var vacancy = /\bno (?:current |available |suitable |open )?(?:vacanc|position|opening|post)|not (?:currently )?(?:hiring|recruiting)|(?:do(?:es)? not|don't|doesn't|have no) (?:currently )?have (?:any )?(?:vacanc|position|opening|post)|aucun poste|pas de postes?\b|n'avons pas de poste|fully staffed|keep your (?:cv|details|resume|application|profile) (?:on file|for future)/i;
+  var portal = /(?:do not|don't|cannot|can't|unable to) (?:accept|consider|review|process)[^.]{0,40}(?:email|e-mail)|not accept[^.]{0,30}(?:email|e-mail)|(?:please|kindly|we (?:encourage|invite|ask) you to)[^.]{0,40}(?:apply|complete|submit|fill)[^.]{0,80}(?:online|portal|form|website|link|careers)|(?:application|recruitment) (?:form|portal|system)|apply (?:online|through|via|on)/i;
+  if (foreign.test(t)) return { kind: "foreign", link: "" };
+  if (vacancy.test(t)) return { kind: "vacancy", link: "" };
+  if (portal.test(t)) {
+    var m = /https?:\/\/[^\s<>")\]]+/i.exec(t);
+    return { kind: "portal", link: m ? m[0].replace(/[.,;]+$/, "") : "" };
+  }
+  return { kind: "", link: "" };
+}
+
+/** The line in the daily summary for what an answer means; empty when it means nothing special. */
+function outcomeNote_(o) {
+  if (o.kind === "portal") return " — they take applications on their own form, not by email" + (o.link ? ": " + o.link : "") + ". Apply there yourself; the sender will not write to them again.";
+  if (o.kind === "vacancy") return " — no vacancy now. No follow-up, and the scraper leaves this school alone for 6 months.";
+  if (o.kind === "foreign") return " — will not hire foreign teachers. No follow-up, and the scraper leaves this school out.";
+  return "";
+}
+
+/** What each answering school said, for the scraper: [{email: the address written to, kind, link, date}], last 60 days. */
+function outcomes_() {
+  var me = Session.getEffectiveUser().getEmail().toLowerCase();
+  var out = [];
+  GmailApp.search("subject:(Leo Sevin) -from:me newer_than:60d", 0, 100).forEach(function (th) {
+    var msgs = th.getMessages();
+    var mine = msgs.filter(function (m) { return (addresses_(m.getFrom())[0] || "") === me; })[0];
+    var to = mine ? addresses_(mine.getTo())[0] : "";
+    var answer = msgs.filter(function (m) { var f = addresses_(m.getFrom())[0] || ""; return f !== me && replyKind_(f, m.getSubject()) === "reply"; }).pop();
+    if (!to || !answer) return;
+    var o = replyOutcome_(freshText_(answer.getPlainBody()));
+    if (o.kind) out.push({ email: to, kind: o.kind, link: o.link, date: Utilities.formatDate(answer.getDate(), "UTC", "yyyy-MM-dd") });
   });
   return out;
 }
@@ -430,10 +484,10 @@ function pickLetters_(letters, done, t, room) {
     var c = rank(t.countries, l.country);
     var y = rank(t.cities, l.city);
     if (t.onlyTargets && ((t.countries.length && c === t.countries.length) || (t.cities.length && y === t.cities.length))) return;
-    keep.push({ l: l, c: c, y: y, i: i });
+    keep.push({ l: l, c: c, y: y, i: i, a: l.advert ? 0 : 1 });
   });
-  // Your countries in your order; inside one, your cities as a group first; then the queue's order, top school first.
-  keep.sort(function (a, b) { return a.c - b.c || Number(a.y === t.cities.length) - Number(b.y === t.cities.length) || a.i - b.i; });
+  // A school with an open PE advert goes first (it is hiring now); then your countries in your order; inside one, your cities as a group first; then the queue's order, top school first.
+  keep.sort(function (a, b) { return a.a - b.a || a.c - b.c || Number(a.y === t.cities.length) - Number(b.y === t.cities.length) || a.i - b.i; });
   return keep.slice(0, Math.max(0, room)).map(function (k) { return k.l; });
 }
 

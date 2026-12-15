@@ -185,3 +185,21 @@ test("a receipt or a no-reply sender is a machine, not an answer", () => {
   assert.equal(gs.replyKind_("lynn.chen2@wellingtoncollege.cn", "Leo Sevin — Application: Teacher of Physical Education"), "reply");
   assert.equal(gs.replyKind_("secretariat@lfbali.com", "RE: Leo Sevin — Application: PE Teacher — Lycée Français de Bali"), "reply");
 });
+
+test("an answer is read as portal, no vacancy, no foreigners, or nothing special", () => {
+  const o = (t: string) => JSON.parse(JSON.stringify(gs.replyOutcome_(gs.freshText_(t))));
+  assert.deepEqual(o("Dear Mr. Sevin, Please note that we do not accept applications via email. Apply at https://harrowhongkong.hrportal.com/jobs."), { kind: "portal", link: "https://harrowhongkong.hrportal.com/jobs" });
+  assert.deepEqual(o("Thank you for sending us your CV. So that we can review your application, please complete our online application form: https://forms.gle/abc123."), { kind: "portal", link: "https://forms.gle/abc123" });
+  assert.equal(o("Malheureusement, nous n'avons pas de poste à pourvoir concernant l'année scolaire 2027/2028.").kind, "vacancy");
+  assert.equal(o("We have no vacancies at present, but we will keep your CV on file.").kind, "vacancy");
+  assert.equal(o("Unfortunately we aren't in a position to hire foreign nationals right now.").kind, "foreign");
+  assert.equal(o("Could you tell me what certificates and awards you hold? Please send them.").kind, "");
+  // The letter quoted under the answer is not the school's own words.
+  assert.equal(o("Can we talk on Monday?\n\nOn Mon, 14 Dec 2026 at 09:00 Leo wrote:\n> I would apply online through your portal https://x.org").kind, "");
+});
+
+test("a school with an open PE advert goes before the country order", () => {
+  const adv = { ...letter("adv@x.org", "Malaysia", "Kuala Lumpur"), advert: true };
+  const t = { countries: ["china", "malaysia"], cities: [], onlyTargets: true };
+  assert.deepEqual(pick([letter("a@x.org", "China", "Beijing"), adv], {}, t, 2).map((l: any) => l.to), ["adv@x.org", "a@x.org"]);
+});

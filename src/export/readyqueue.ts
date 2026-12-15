@@ -16,6 +16,8 @@ import type { SchoolRow } from "../store/db.ts";
 import { byOrder, knownLowPay, notASchool, religious, sendOrder } from "../match/payswell.ts";
 import { AGENCY_ADDRESS, deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
 import { loadFaith } from "./../faithscan.ts";
+import { heldByOutcome, loadOutcomes } from "../outcomes.ts";
+import { loadPortals } from "../portalscan.ts";
 import { classifyEmail } from "../enrich/email.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
@@ -122,6 +124,30 @@ export function needsCheckMarkdown(schools: SchoolRow[], max = 150): string | nu
   ].join("\n");
 }
 
+/**
+ * Schools that take applications on their own portal or form, not by email (they said so in an answer, or on their
+ * careers page): the letter is not sent, and you apply there yourself. For the weekly issue; no address in it.
+ */
+export function portalMarkdown(schools: SchoolRow[], max = 150): string | null {
+  const outcomes = loadOutcomes();
+  const portals = loadPortals();
+  const cell = (s: string) => s.replace(/\|/g, "/").replace(/\s+/g, " ");
+  const rows = schools.flatMap((s) => {
+    const o = outcomes.get(s.school_key);
+    const link = o?.kind === "portal" && heldByOutcome(o) ? o.link ?? s.careers_url ?? s.website : portals.get(s.school_key)?.url;
+    return link || (o?.kind === "portal" && heldByOutcome(o)) ? [`| ${cell(s.name)} | ${cell(s.country ?? "")} | ${link ? `[open](${link})` : ""} |`] : [];
+  });
+  if (!rows.length) return null;
+  return [
+    `${rows.length} schools take applications on their own portal or form, not by email. They get no letter: apply there yourself.`,
+    "",
+    "| School | Country | Where to apply |",
+    "|---|---|---|",
+    ...rows.slice(0, max),
+    ...(rows.length > max ? ["", `…and ${rows.length - max} more.`] : []),
+  ].join("\n");
+}
+
 export async function writeReadyQueue(
   schools: SchoolRow[],
   cvPath: string | undefined,
@@ -134,10 +160,14 @@ export async function writeReadyQueue(
   // a school with none left gets no letter, and the web search looks for a new address.
   const bounced = loadBounced();
   const faith = loadFaith();
+  // A school that answered "apply on our portal", "no vacancy" or "no foreign teachers", or says on its careers page that it takes no email applications, gets no letter.
+  const outcomes = loadOutcomes();
+  const portals = loadPortals();
+  const setAside = (key: string) => heldByOutcome(outcomes.get(key)) || portals.has(key);
   const unusable = (a: string) => bounced.has(a) || dead.has(domainOf(a)) || AGENCY_ADDRESS.test(a);
   const recipients = all.flatMap((r) => {
     // International schools only, and none that publishes pay under about 3,000 USD a month; pay unknown stays (Leo, 2026-12-11).
-    if (notASchool(r.schools.map((s) => s.name)) || religious(r.schools.map((s) => s.name)) || r.schools.every((s) => faith.has(s.school_key)) || r.schools.every((s) => knownLowPay(s))) return [];
+    if (notASchool(r.schools.map((s) => s.name)) || religious(r.schools.map((s) => s.name)) || r.schools.every((s) => faith.has(s.school_key)) || r.schools.every((s) => setAside(s.school_key)) || r.schools.every((s) => knownLowPay(s))) return [];
     const to = usableAddress(r.email, alsoFor(r), unusable);
     return to ? [{ ...r, email: to }] : [];
   });
@@ -171,6 +201,8 @@ export async function writeReadyQueue(
       city: r.city,
       bodyHtml: letterHtml(r.marked),
       bodyText: r.body,
+      // A school with an open PE advert is hiring now: the sender writes to it before the country order.
+      advert: r.hookKind === "advert",
       afterSend: `npm run mark-sent -- ${r.email}`,
     })),
     // Not ready only for want of a line about the school: you write that line in the Sender tab.

@@ -6,4 +6,7 @@ data/applications.jsonl merge=union
 data/values-scan.jsonl merge=union
 data/email-search.jsonl merge=union
 data/faith-scan.jsonl merge=union
+data/portal-scan.jsonl merge=union
+data/name-check.jsonl merge=union
+data/outcomes.jsonl merge=union
 data/bounced.jsonl merge=union

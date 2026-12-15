@@ -8,6 +8,9 @@ data/*
 !data/values-scan.jsonl
 !data/email-search.jsonl
 !data/faith-scan.jsonl
+!data/portal-scan.jsonl
+!data/name-check.jsonl
+!data/outcomes.jsonl
 !data/bounced.jsonl
 site/
 node_modules/

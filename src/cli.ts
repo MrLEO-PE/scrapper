@@ -49,7 +49,7 @@ import { readLedger } from "./ledger.ts";
 import { checkHealth, healthMarkdown, problems } from "./health.ts";
 import { forgetVerified, loadVerified, recordRejected, recordVerified } from "./export/verifiednames.ts";
 import { principalFor } from "./export/factsource.ts";
-import { needsCheckMarkdown, writeReadyQueue } from "./export/readyqueue.ts";
+import { needsCheckMarkdown, portalMarkdown, writeReadyQueue } from "./export/readyqueue.ts";
 import { importFacts } from "./importfacts.ts";
 import { isTargetCountry, targetCountries } from "./directoryconfig.ts";
 import {
@@ -969,7 +969,8 @@ async function main(): Promise<void> {
     case "needs-check": {
       // The weekly issue: letters only a person can clear. Exits 1 when there are none, so the workflow opens nothing.
       const targets = targetCountries();
-      const md = needsCheckMarkdown([...getSchools().values()].filter((s) => isTargetCountry(s.country, targets)));
+      const mine = [...getSchools().values()].filter((s) => isTargetCountry(s.country, targets));
+      const md = [needsCheckMarkdown(mine), portalMarkdown(mine)].filter(Boolean).join("\n\n") || null;
       if (!md) { log.info("no letter waits for a check"); process.exitCode = 1; break; }
       const out = str(args, "out");
       if (out) writeFileSync(out, md); else log.plain(md);
