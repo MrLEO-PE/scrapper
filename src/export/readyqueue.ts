@@ -15,6 +15,7 @@ import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
 import { byOrder, knownLowPay, notASchool, religious, sendOrder } from "../match/payswell.ts";
 import { AGENCY_ADDRESS, deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
+import { loadFaith } from "./../faithscan.ts";
 import { classifyEmail } from "../enrich/email.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
@@ -132,10 +133,11 @@ export async function writeReadyQueue(
   // An address that bounced, or on a domain that takes no mail, is passed over for the school's next one;
   // a school with none left gets no letter, and the web search looks for a new address.
   const bounced = loadBounced();
+  const faith = loadFaith();
   const unusable = (a: string) => bounced.has(a) || dead.has(domainOf(a)) || AGENCY_ADDRESS.test(a);
   const recipients = all.flatMap((r) => {
     // International schools only, and none that publishes pay under about 3,000 USD a month; pay unknown stays (Leo, 2026-12-11).
-    if (notASchool(r.schools.map((s) => s.name)) || religious(r.schools.map((s) => s.name)) || r.schools.every((s) => knownLowPay(s))) return [];
+    if (notASchool(r.schools.map((s) => s.name)) || religious(r.schools.map((s) => s.name)) || r.schools.every((s) => faith.has(s.school_key)) || r.schools.every((s) => knownLowPay(s))) return [];
     const to = usableAddress(r.email, alsoFor(r), unusable);
     return to ? [{ ...r, email: to }] : [];
   });

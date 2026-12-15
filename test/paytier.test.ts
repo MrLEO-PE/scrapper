@@ -1,3 +1,4 @@
+import { faithTerms } from "../src/faithscan.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { religious, notASchool, payTier, knownLowPay } from "../src/match/payswell.ts";
@@ -28,4 +29,10 @@ test("51Talk, learning centres and religious schools are left out", () => {
   for (const n of ["51Talk", "The Edge Learning Center", "English Excel School of English"]) assert.ok(notASchool([n]), n);
   for (const n of ["Saint Jude Catholic School", "Morrison Academy Kaohsiung".replace("Morrison Academy Kaohsiung", "Christian Alliance PC Lau Memorial International School"), "Dominican International School Kaohsiung"]) assert.ok(religious([n]), n);
   for (const n of ["Harrow International School", "Island School", "Malvern College Hong Kong"]) assert.ok(!religious([n]) && !notASchool([n]), n);
+});
+
+test("faith wording: one strong phrase or three weak words", () => {
+  assert.ok(faithTerms("We are a Christian school rooted in Gospel values.").length);
+  assert.ok(faithTerms("Daily prayer and chapel, with our faith at the centre.").length);
+  assert.equal(faithTerms("A leading IB school. Christmas fair and a church near campus.").length, 0);
 });
