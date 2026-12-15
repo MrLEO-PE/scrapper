@@ -57,10 +57,21 @@ export function sendOrder(s: Money & { rankShare: number | null; package_score?:
  * SMIC Private School - English Track" are schools, so "english" alone never counts.
  */
 const NOT_A_SCHOOL =
-  /(?:\b(?:i?tutor(?:s|ing|group)?|itutor\w*|study abroad|consulting|consultancy|recruit(?:ment|ing|ers?)|staffing|agency|company|education exchange|vipkid|qkids|lingoace|dada|blingabc|little fox|(?:training|language) (?:centre|center|organi[sz]ation)|language link|english (?:first|1|one|training|classroom|corner|centre|center)|(?:kids|best learning|houhai|landi|whales|apax|uncle sam|sesame street|american tpr|spark|morris allen)\s+english|ef (?:education|english|in)|co\.,? ?ltd)\b|(?:^|[\s,])ltd\b)/i;
+  /(?:\b(?:i?tutor(?:s|ing|group)?|itutor\w*|study abroad|consulting|consultancy|recruit(?:ment|ing|ers?)|staffing|agency|company|education exchange|vipkid|qkids|lingoace|dada|blingabc|little fox|(?:training|language) (?:centre|center|organi[sz]ation)|language link|51talk|school of english|learning (?:centre|center)|english (?:first|1|one|excel|training|classroom|corner|centre|center)|(?:kids|best learning|houhai|landi|whales|apax|uncle sam|sesame street|american tpr|spark|morris allen)\s+english|ef (?:education|english|in)|co\.,? ?ltd)\b|(?:^|[\s,])ltd\b)/i;
 
 export function notASchool(names: string[]): boolean {
   return names.length > 0 && names.every((n) => NOT_A_SCHOOL.test(n));
+}
+
+/**
+ * A school whose name says it is religious is left out (Leo, 2026-12-15, "delete all the religious schools").
+ * shortcut: names only; a school that hides its faith in its ethos text is not caught, scan site text to upgrade.
+ */
+const RELIGIOUS =
+  /\b(?:christian|catholic|lutheran|adventist|baptist|methodist|presbyterian|anglican|evangelical|pentecostal|jesuit|marist|salesian|lasallian|la salle|benedictine|dominican|franciscan|carmelite|ursuline|islamic|muslim|madrasah|madrasa|buddhist|hindu|jewish|hebrew|yeshiva|quran|bible|church|cathedral|parish|sacred heart|our lady|good shepherd|holy (?:cross|family|spirit|trinity|child|angels|rosary|name)|saint (?:jude|joseph|mary|paul|peter|francis|john|thomas)|grace international)\b/i;
+
+export function religious(names: string[]): boolean {
+  return names.length > 0 && names.every((n) => RELIGIOUS.test(n));
 }
 
 /** About 3,000 USD a month, the figure you set; only a published salary counts here, never a fee. */

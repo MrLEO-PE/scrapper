@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { notASchool, payTier, knownLowPay } from "../src/match/payswell.ts";
+import { religious, notASchool, payTier, knownLowPay } from "../src/match/payswell.ts";
 
 const base = { salary_json: null, salary_basis: null, fee_high: null, fee_currency: null, package_score: null };
 const pay = (usdYear: number) => ({ salary_json: JSON.stringify({ min: usdYear, max: usdYear, currency: "USD", period: "year" }), salary_basis: "advert" });
@@ -22,4 +22,10 @@ test("a school publishing under 3,000 USD a month is left out; pay unknown stays
   assert.ok(knownLowPay({ ...base, ...pay(24_000) }));
   assert.ok(!knownLowPay({ ...base, ...pay(36_000) }));
   assert.ok(!knownLowPay(base));
+});
+
+test("51Talk, learning centres and religious schools are left out", () => {
+  for (const n of ["51Talk", "The Edge Learning Center", "English Excel School of English"]) assert.ok(notASchool([n]), n);
+  for (const n of ["Saint Jude Catholic School", "Morrison Academy Kaohsiung".replace("Morrison Academy Kaohsiung", "Christian Alliance PC Lau Memorial International School"), "Dominican International School Kaohsiung"]) assert.ok(religious([n]), n);
+  for (const n of ["Harrow International School", "Island School", "Malvern College Hong Kong"]) assert.ok(!religious([n]) && !notASchool([n]), n);
 });

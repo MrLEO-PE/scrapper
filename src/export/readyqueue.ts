@@ -13,7 +13,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildRecipients, type Recipient } from "./recipients.ts";
 import type { SchoolRow } from "../store/db.ts";
-import { byOrder, knownLowPay, notASchool, sendOrder } from "../match/payswell.ts";
+import { byOrder, knownLowPay, notASchool, religious, sendOrder } from "../match/payswell.ts";
 import { AGENCY_ADDRESS, deadMailDomains, domainOf, loadBounced, usableAddress } from "./mailcheck.ts";
 import { classifyEmail } from "../enrich/email.ts";
 
@@ -135,7 +135,7 @@ export async function writeReadyQueue(
   const unusable = (a: string) => bounced.has(a) || dead.has(domainOf(a)) || AGENCY_ADDRESS.test(a);
   const recipients = all.flatMap((r) => {
     // International schools only, and none that publishes pay under about 3,000 USD a month; pay unknown stays (Leo, 2026-12-11).
-    if (notASchool(r.schools.map((s) => s.name)) || r.schools.every((s) => knownLowPay(s))) return [];
+    if (notASchool(r.schools.map((s) => s.name)) || religious(r.schools.map((s) => s.name)) || r.schools.every((s) => knownLowPay(s))) return [];
     const to = usableAddress(r.email, alsoFor(r), unusable);
     return to ? [{ ...r, email: to }] : [];
   });
