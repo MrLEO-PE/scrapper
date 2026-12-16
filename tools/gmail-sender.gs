@@ -197,9 +197,15 @@ function sendDaily() {
     left[String(l.country || "").toLowerCase()]--;
     // This address, or any other the school publishes, written to in the last RESEND_DAYS: skipped, and the next one takes its place.
     // A bounced send does not count, so its address is passed over here and a working one is used.
-    var earlier = [email].concat(l.also || []).filter(function (a) { return !bounced[String(a).toLowerCase()] && GmailApp.search("in:sent to:" + a + " newer_than:" + RESEND_DAYS + "d", 0, 1).length; })[0];
+    var addrs = [email].concat(l.also || []).filter(function (a) { return !bounced[String(a).toLowerCase()]; });
+    var earlier = addrs.length && GmailApp.search("in:sent to:(" + searchTerms_(addrs).join(" OR ") + ")", 0, 1).length;
     if (earlier) {
-      sheet.appendRow([today, email, l.school || "", l.subject, "sent", "already in Gmail Sent (" + earlier + "), skipped"]);
+      sheet.appendRow([today, email, l.school || "", l.subject, "sent", "already in Gmail Sent (you wrote to this school before), skipped"]);
+      continue;
+    }
+    // The school has written to you at any time (an answer, an invitation, a form): you are in a process with it, so no cold letter.
+    if (addrs.length && inProcess_(addrs, me)) {
+      sheet.appendRow([today, email, l.school || "", l.subject, "sent", "this school has written to you before (recruitment process), skipped"]);
       continue;
     }
     var to = nextAddress_(email, l.also, bounced);
@@ -383,6 +389,28 @@ function outcomes_() {
     if (o.kind) out.push({ email: to, kind: o.kind, link: o.link, date: Utilities.formatDate(answer.getDate(), "UTC", "yyyy-MM-dd") });
   });
   return out;
+}
+
+/** Gmail search terms for a school's addresses: the address itself for a free mailbox, the whole domain for a school's own. */
+function searchTerms_(addresses) {
+  var free = /^(?:gmail|googlemail|hotmail|outlook|live|yahoo|ymail|icloud|me|qq|163|126|foxmail|sina|proton|protonmail|aol|msn)\./i;
+  var terms = addresses.map(function (a) {
+    a = String(a).toLowerCase();
+    var d = a.split("@")[1] || "";
+    return !d || free.test(d) ? a : "@" + d;
+  });
+  return terms.filter(function (x, i) { return x && terms.indexOf(x) === i; });
+}
+
+/** Whether a person at the school has ever written to you (not a bounce, a receipt or an automatic reply). */
+function inProcess_(addresses, me) {
+  var terms = searchTerms_(addresses);
+  return GmailApp.search("from:(" + terms.join(" OR ") + ") -from:me", 0, 5).some(function (th) {
+    return th.getMessages().some(function (m) {
+      var from = addresses_(m.getFrom())[0] || "";
+      return from && from !== me && terms.some(function (x) { return x.charAt(0) === "@" ? from.slice(-x.length) === x : from === x; }) && replyKind_(from, m.getSubject()) === "reply";
+    });
+  });
 }
 
 // --- pure helpers (tested in test/gmail-sender.test.ts) ---------------------
@@ -648,11 +676,8 @@ function logSheet_() {
 function loggedEmails_(sheet, withDrafts) {
   var out = {};
   var tz = Session.getScriptTimeZone();
-  var since = Utilities.formatDate(new Date(Date.now() - RESEND_DAYS * 86400000), tz, "yyyy-MM-dd");
   sheet.getDataRange().getValues().slice(1).forEach(function (r) {
-    // Written to more than RESEND_DAYS ago: a new letter may go. A row without a date counts as recent.
-    var day = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, "yyyy-MM-dd") : String(r[0] || "");
-    if (day && day < since) return;
+    // Written to at any time: no new letter (Leo, 2026-12-16).
     var status = r[4];
     if (status === "sent" || status === "error" || (withDrafts && status === "draft")) out[String(r[1]).toLowerCase()] = true;
   });

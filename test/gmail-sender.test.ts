@@ -209,3 +209,7 @@ test("an advert goes first only inside the countries you picked", () => {
   const outside = { ...letter("nz@x.org", "New Zealand", "Auckland"), advert: true };
   assert.deepEqual(pick([letter("a@x.org", "China", "Beijing"), outside], {}, t, 2).map((l: any) => l.to), ["a@x.org", "nz@x.org"]);
 });
+
+test("Gmail search terms: a school's domain, or the address itself on a free mailbox", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(gs.searchTerms_(["hr@ais.com.sg", "admissions@ais.com.sg", "head@gmail.com"]))), ["@ais.com.sg", "head@gmail.com"]);
+});

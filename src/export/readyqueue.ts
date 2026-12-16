@@ -46,8 +46,8 @@ export function letterHtml(marked: string): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">${out.join("")}</div>`;
 }
 
-/** A school written to in the last RESEND_DAYS gets no new letter; one written to before that may (Leo, 2026-12-07). */
-export const RESEND_DAYS = 60;
+/** A school written to at any time gets no new letter (Leo, 2026-12-16: "always check if I already sent an email"). Was 60 days. */
+export const RESEND_DAYS = 36_500;
 
 export function writtenRecently(r: Pick<Recipient, "lastSent">, now = Date.now()): boolean {
   return !!r.lastSent && now - Date.parse(r.lastSent.date) < RESEND_DAYS * 86_400_000;
@@ -71,7 +71,7 @@ export function notReadyReason(r: Recipient): string | null {
   }
   if (writtenRecently(r)) return "already written to in the last two months";
   if (r.skipped) return "marked not interested";
-  if (r.appliedRecently) return "applied within 60 days";
+  if (r.applications.length) return "already applied (recruitment process under way)";
   return null;
 }
 
@@ -86,7 +86,7 @@ export const YOUR_LINE = "[YOUR LINE: one sentence on why this school — someth
 
 /** Why a letter waits for your line, or null when it is ready, already sent, or blocked for another reason. */
 export function toWriteReason(r: Recipient): string | null {
-  if (r.missing.length || writtenRecently(r) || r.skipped || r.appliedRecently) return null;
+  if (r.missing.length || writtenRecently(r) || r.skipped || r.applications.length) return null;
   const why = notReadyReason(r);
   if (!why || !/^(?:no fact held|no value line|needs a check)/.test(why)) return null;
   return why.startsWith("needs a check") ? "head's name not confirmed, so the letter greets the team" : "no line about this school yet";
