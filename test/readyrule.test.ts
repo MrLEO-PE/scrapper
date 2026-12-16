@@ -47,11 +47,11 @@ test("a queued letter lists every other address the school publishes", async () 
   assert.deepEqual(alsoFor(rec), ["info@school.org", "admissions@school.org"]);
 });
 
-test("a school written to at any time gets no new letter (Leo, 2026-12-16)", async () => {
+test("a school written to in the last two months waits; one written to before that may get a new letter", async () => {
   const { writtenRecently } = await import("../src/export/readyqueue.ts");
   const now = Date.parse("2026-12-07");
   assert.equal(writtenRecently({ lastSent: { email: "a@x.org", date: "2026-11-20", schools: [] } }, now), true);
-  assert.equal(writtenRecently({ lastSent: { email: "a@x.org", date: "2026-01-20", schools: [] } }, now), true);
+  assert.equal(writtenRecently({ lastSent: { email: "a@x.org", date: "2026-09-20", schools: [] } }, now), false);
   assert.equal(writtenRecently({ lastSent: undefined }, now), false);
 });
 

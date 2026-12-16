@@ -46,8 +46,8 @@ export function letterHtml(marked: string): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">${out.join("")}</div>`;
 }
 
-/** A school written to at any time gets no new letter (Leo, 2026-12-16: "always check if I already sent an email"). Was 60 days. */
-export const RESEND_DAYS = 36_500;
+/** A school written to in the last RESEND_DAYS gets no new letter; one written to before that may (Leo, 2026-12-07, confirmed 2026-12-16). */
+export const RESEND_DAYS = 60;
 
 export function writtenRecently(r: Pick<Recipient, "lastSent">, now = Date.now()): boolean {
   return !!r.lastSent && now - Date.parse(r.lastSent.date) < RESEND_DAYS * 86_400_000;
