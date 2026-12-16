@@ -203,3 +203,9 @@ test("a school with an open PE advert goes before the country order", () => {
   const t = { countries: ["china", "malaysia"], cities: [], onlyTargets: true };
   assert.deepEqual(pick([letter("a@x.org", "China", "Beijing"), adv], {}, t, 2).map((l: any) => l.to), ["adv@x.org", "a@x.org"]);
 });
+
+test("an advert goes first only inside the countries you picked", () => {
+  const t = { countries: ["china", "malaysia"], cities: [], onlyTargets: false };
+  const outside = { ...letter("nz@x.org", "New Zealand", "Auckland"), advert: true };
+  assert.deepEqual(pick([letter("a@x.org", "China", "Beijing"), outside], {}, t, 2).map((l: any) => l.to), ["a@x.org", "nz@x.org"]);
+});

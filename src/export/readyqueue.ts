@@ -202,7 +202,7 @@ export async function writeReadyQueue(
       bodyHtml: letterHtml(r.marked),
       bodyText: r.body,
       // A school with an open PE advert is hiring now: the sender writes to it before the country order.
-      advert: r.hookKind === "advert",
+      advert: r.hookKind === "advert" && /\b(?:PE|P\.E\.|physical education|sports?|health)\b/i.test(r.subject) && !/casual|swim|instructor|lifeguard|relief|supply|assistant|aide|volunteer|part-time|coach/i.test(r.subject),
       afterSend: `npm run mark-sent -- ${r.email}`,
     })),
     // Not ready only for want of a line about the school: you write that line in the Sender tab.

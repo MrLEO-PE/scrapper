@@ -484,7 +484,7 @@ function pickLetters_(letters, done, t, room) {
     var c = rank(t.countries, l.country);
     var y = rank(t.cities, l.city);
     if (t.onlyTargets && ((t.countries.length && c === t.countries.length) || (t.cities.length && y === t.cities.length))) return;
-    keep.push({ l: l, c: c, y: y, i: i, a: l.advert ? 0 : 1 });
+    keep.push({ l: l, c: c, y: y, i: i, a: l.advert && (!t.countries.length || c < t.countries.length) ? 0 : 1 });
   });
   // A school with an open PE advert goes first (it is hiring now); then your countries in your order; inside one, your cities as a group first; then the queue's order, top school first.
   keep.sort(function (a, b) { return a.a - b.a || a.c - b.c || Number(a.y === t.cities.length) - Number(b.y === t.cities.length) || a.i - b.i; });
