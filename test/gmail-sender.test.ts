@@ -231,3 +231,16 @@ test("the form link skips signature images and mail banners, and unwraps Google'
   assert.equal(gs.formLink_("https://www.google.com/url?q=https://forms.gle/MbUmhJ2UJRMh57JGA&source=gmail&ust=1"), "https://forms.gle/MbUmhJ2UJRMh57JGA");
   assert.equal(gs.formLink_("no link here"), "");
 });
+
+test("a no in any wording counts as a decline; the thank-you waits 5 to 10 minutes", () => {
+  const k = (t: string) => gs.replyOutcome_(t).kind;
+  assert.equal(k("Thank you for applying. Unfortunately the position has already been filled."), "vacancy");
+  assert.equal(k("We have decided to proceed with another candidate."), "vacancy");
+  assert.equal(k("We regret to inform you that you have not been shortlisted."), "vacancy");
+  assert.equal(k("We are sorry, we have already recruited a PE teacher for next year."), "vacancy");
+  assert.equal(k("Thank you, we will review your application and contact you."), "");
+  for (const id of ["18c2f", "abc", "19a0b7d4e2", ""]) {
+    const d = gs.thanksDelay_(id);
+    assert.ok(d >= 5 && d <= 10, `delay ${d}`);
+  }
+});

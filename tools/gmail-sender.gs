@@ -50,6 +50,12 @@ var RESEND_DAYS = 60;
 var APPLIED_LABEL = "Jobs/Applied";
 var DRAFT_LABEL = "Jobs/Draft";
 var REPLIED_LABEL = "Jobs/Replied";
+// A school that says no (no PE post, post filled, no foreigners) gets a short thank-you 5 to 10 minutes later (Leo, 2026-12-21).
+var THANKED_LABEL = "Jobs/Thanked";
+var THANKS_TEXT = [
+  "Hello,", "",
+  "Thank you for reviewing my application and for taking the time to reply. I hope I get the chance to work with your school one day, so please keep me in mind if a PE post opens."
+];
 // Sends are spread over the morning, one run an hour, a share of the day each (Leo, 2026-12-07); the
 // day's summary goes with the last run. Hours in the script's time zone (Malaysia).
 var FIRST_HOUR = 6;
@@ -138,7 +144,42 @@ function doPost(e) {
   return json_({ ok: true, letters: letters.length, bounced: Object.keys(bouncedAddresses_()) });
 }
 
+/** Every 5 minutes: a thank-you to each school answer that declines, sent 5 to 10 minutes after it came in. */
+function thankDeclines() {
+  var p = PropertiesService.getScriptProperties().getProperties();
+  if (String(p.DRY_RUN || "true").toLowerCase() !== "false") return;
+  var me = Session.getEffectiveUser().getEmail().toLowerCase();
+  var label = GmailApp.getUserLabelByName(THANKED_LABEL) || GmailApp.createLabel(THANKED_LABEL);
+  var now = Date.now();
+  GmailApp.search("subject:(Leo Sevin) -from:me -label:" + THANKED_LABEL.replace("/", "-") + " newer_than:1d", 0, 50).forEach(function (th) {
+    var msgs = th.getMessages();
+    var m = msgs[msgs.length - 1];
+    var from = addresses_(m.getFrom())[0] || "";
+    // You answered by hand already, or it is a machine: nothing to do.
+    if (!from || from === me || replyKind_(from, m.getSubject()) !== "reply") return;
+    var age = (now - m.getDate().getTime()) / 60000;
+    if (age < thanksDelay_(m.getId()) || age > 24 * 60) return;
+    var kind = replyOutcome_(freshText_(m.getPlainBody())).kind;
+    if (kind !== "vacancy" && kind !== "foreign") return;
+    var text = THANKS_TEXT.concat([""], SIGNATURE);
+    m.reply(text.join("\n"), { htmlBody: text.map(function (l) { return l ? "<p>" + l + "</p>" : ""; }).join("").replace("</p><p>Leo", "<br>Leo").replace("</p><p>Coordinator", "<br>Coordinator") });
+    th.addLabel(label);
+    logSheet_().appendRow([Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd"), from, "", "Re: " + m.getSubject(), "thanks", ""]);
+  });
+}
+
+/** Minutes to wait before the thank-you: 5 to 10, fixed per message so each check agrees. */
+function thanksDelay_(id) {
+  var h = 0;
+  String(id || "").split("").forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 1000003; });
+  return 5 + (h % 6);
+}
+
 function sendDaily() {
+  // The thank-you check installs itself on the first hourly run after this code arrives.
+  if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "thankDeclines"; })) {
+    ScriptApp.newTrigger("thankDeclines").timeBased().everyMinutes(5).create();
+  }
   var p = PropertiesService.getScriptProperties().getProperties();
   var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
   var tz = Session.getScriptTimeZone();
@@ -360,7 +401,7 @@ function freshText_(body) {
 function replyOutcome_(body) {
   var t = String(body || "").replace(/\s+/g, " ");
   var foreign = /(?:not|n't|unable|cannot|can't)[^.]{0,60}(?:hire|employ|sponsor|recruit|accept)[^.]{0,40}(?:foreign|overseas|non-(?:local|resident)|expat)|(?:local|resident) (?:candidates|teachers|staff|applicants) only|only (?:hire|recruit|accept|consider) (?:local|resident)/i;
-  var vacancy = /\bno (?:current |available |suitable |open )?(?:vacanc|position|opening|post)|not (?:currently )?(?:hiring|recruiting)|(?:do(?:es)? not|don't|doesn't|have no) (?:currently )?have (?:any )?(?:vacanc|position|opening|post)|aucun poste|pas de postes?\b|n'avons pas de poste|fully staffed|keep your (?:cv|details|resume|application|profile) (?:on file|for future)/i;
+  var vacancy = /\bno (?:current |available |suitable |open )?(?:vacanc|position|opening|post)|not (?:currently )?(?:hiring|recruiting)|(?:do(?:es)? not|don't|doesn't|have no) (?:currently )?have (?:any )?(?:vacanc|position|opening|post)|aucun poste|pas de postes?\b|n'avons pas de poste|fully staffed|already (?:been )?(?:recruited|appointed|filled|hired|found|selected)|(?:position|post|role|vacancy|vacancies) (?:has|have) (?:already )?been filled|not (?:been )?(?:shortlisted|selected|successful)|unsuccessful|(?:decided|chosen|chose) to (?:proceed|move forward|continue|go ahead) with (?:an)?other|regret to inform|(?:cannot|can't|unable to) offer you|keep your (?:cv|details|resume|application|profile) (?:on file|for future)/i;
   var portal = /(?:do not|don't|cannot|can't|unable to) (?:accept|consider|review|process)[^.]{0,40}(?:email|e-mail)|not accept[^.]{0,30}(?:email|e-mail)|(?:please|kindly|we (?:encourage|invite|ask) you to)[^.]{0,40}(?:apply|complete|submit|fill)[^.]{0,80}(?:online|portal|form|website|link|careers)|(?:application|recruitment) (?:form|portal|system)|apply (?:online|through|via|on)/i;
   if (foreign.test(t)) return { kind: "foreign", link: "" };
   if (vacancy.test(t)) return { kind: "vacancy", link: "" };
