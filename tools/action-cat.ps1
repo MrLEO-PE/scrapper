@@ -81,7 +81,7 @@ function Show-List {
     Add-Content -Path $doneFile -Value $it.Tag.link
     $script:pending.Remove($it.Tag)
     $lv.Items.Remove($it)
-    $script:badge.Text = [string]$script:pending.Count
+    $script:cat.Invalidate()
     if (-not $script:pending.Count) { $f.Close(); Close-Cat }
   })
   $b4 = New-Object System.Windows.Forms.Button; $b4.Text = 'Close'; $b4.Width = 100
@@ -91,25 +91,38 @@ function Show-List {
   [void]$f.ShowDialog()
 }
 
+# The cat is drawn, not an emoji (Windows Forms cannot draw colour emoji), and the window is cut to its shape.
 $script:cat = New-Object System.Windows.Forms.Form
 $cat.FormBorderStyle = 'None'; $cat.TopMost = $true; $cat.ShowInTaskbar = $false
-$cat.StartPosition = 'Manual'; $cat.Size = New-Object System.Drawing.Size(140, 140)
+$cat.StartPosition = 'Manual'; $cat.Size = New-Object System.Drawing.Size(150, 150)
+$cat.BackColor = [System.Drawing.Color]::FromArgb(255, 140, 30); $cat.Cursor = 'Hand'
+# Right side of the screen, a little above the taskbar.
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$cat.Location = New-Object System.Drawing.Point(($wa.Right - 160), ($wa.Bottom - 160))
-$cat.BackColor = [System.Drawing.Color]::Magenta; $cat.TransparencyKey = [System.Drawing.Color]::Magenta
+$cat.Location = New-Object System.Drawing.Point(($wa.Right - 170), ($wa.Bottom - 230))
 
-$face = New-Object System.Windows.Forms.Label
-$face.Text = [char]::ConvertFromUtf32(0x1F431)
-$face.Font = New-Object System.Drawing.Font('Segoe UI Emoji', 60)
-$face.ForeColor = [System.Drawing.Color]::DarkOrange
-$face.Dock = 'Fill'; $face.TextAlign = 'MiddleCenter'; $face.Cursor = 'Hand'
-$script:badge = New-Object System.Windows.Forms.Label
-$badge.Text = [string]$script:pending.Count
-$badge.Font = New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)
-$badge.ForeColor = 'White'; $badge.BackColor = 'Crimson'; $badge.TextAlign = 'MiddleCenter'
-$badge.Size = New-Object System.Drawing.Size(30, 30); $badge.Location = New-Object System.Drawing.Point(104, 6)
+$shape = New-Object System.Drawing.Drawing2D.GraphicsPath
+$shape.AddEllipse(12, 40, 120, 104)
+$shape.AddPolygon([System.Drawing.Point[]]@((New-Object System.Drawing.Point 20, 70), (New-Object System.Drawing.Point 28, 14), (New-Object System.Drawing.Point 66, 46)))
+$shape.AddPolygon([System.Drawing.Point[]]@((New-Object System.Drawing.Point 78, 46), (New-Object System.Drawing.Point 116, 14), (New-Object System.Drawing.Point 124, 70)))
+$shape.AddEllipse(110, 0, 38, 38)
+$cat.Region = New-Object System.Drawing.Region($shape)
+
+$cat.Add_Paint({
+  param($s, $e)
+  $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'
+  $black = [System.Drawing.Brushes]::Black
+  $g.FillEllipse($black, 40, 78, 16, 22); $g.FillEllipse($black, 88, 78, 16, 22)
+  $g.FillEllipse([System.Drawing.Brushes]::White, 45, 82, 5, 6); $g.FillEllipse([System.Drawing.Brushes]::White, 93, 82, 5, 6)
+  $g.FillPolygon([System.Drawing.Brushes]::HotPink, [System.Drawing.Point[]]@((New-Object System.Drawing.Point 66, 106), (New-Object System.Drawing.Point 78, 106), (New-Object System.Drawing.Point 72, 113)))
+  $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(90, 40, 0), 2)
+  $g.DrawLine($pen, 72, 113, 64, 121); $g.DrawLine($pen, 72, 113, 80, 121)
+  foreach ($y in 104, 112) { $g.DrawLine($pen, 58, $y, 26, $y - 4); $g.DrawLine($pen, 86, $y, 118, $y - 4) }
+  $g.FillEllipse([System.Drawing.Brushes]::Crimson, 110, 0, 38, 38)
+  $f = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+  $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+  $g.DrawString([string]$script:pending.Count, $f, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(110, 0, 38, 38)), $sf)
+})
 $tip = New-Object System.Windows.Forms.ToolTip
-$tip.SetToolTip($face, "$($script:pending.Count) application form(s) to fill. Click me. Right-click: hide until next hour.")
-$face.Add_MouseUp({ param($s, $e) if ($e.Button -eq 'Right') { Close-Cat } else { Show-List } })
-$cat.Controls.Add($badge); $cat.Controls.Add($face)
+$tip.SetToolTip($cat, "$($script:pending.Count) application form(s) to fill. Click me. Right-click: hide until next hour.")
+$cat.Add_MouseUp({ param($s, $e) if ($e.Button -eq 'Right') { Close-Cat } else { Show-List } })
 [System.Windows.Forms.Application]::Run($cat)
