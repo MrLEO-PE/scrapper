@@ -213,3 +213,14 @@ test("an advert goes first only inside the countries you picked", () => {
 test("Gmail search terms: a school's domain, or the address itself on a free mailbox", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(gs.searchTerms_(["hr@ais.com.sg", "admissions@ais.com.sg", "head@gmail.com"]))), ["@ais.com.sg", "head@gmail.com"]);
 });
+
+test("an answer that names another school address sends the application there; any other address does not", () => {
+  const known = ["applications@taylors.edu.my"];
+  const taylors = "Dear Mr. Leo,\nKindly be advised that you are required to submit your resume to Taylor's Human Resources team via taylent@taylors.edu.my.\nBest regard,";
+  assert.equal(gs.redirectAddress_(taylors, known), "taylent@taylors.edu.my");
+  assert.equal(gs.redirectAddress_("Please send your CV to hr@other-agency.com.", known), "");
+  assert.equal(gs.redirectAddress_("Thank you, we will contact you at applications@taylors.edu.my.", known), "");
+  assert.equal(gs.redirectAddress_("Thank you for your interest.", known), "");
+  assert.equal(gs.baseDomain_("hr.taylors.edu.my"), "taylors.edu.my");
+  assert.equal(gs.baseDomain_("mail.school.org"), "school.org");
+});

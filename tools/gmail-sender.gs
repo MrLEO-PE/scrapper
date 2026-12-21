@@ -188,6 +188,9 @@ function sendDaily() {
     });
   }
 
+  // A school that asked for the application at another of its addresses gets it there, every hour, outside the daily number.
+  if (!dry) forwardRedirects_(me, cv, sheet, today);
+
   var label = GmailApp.getUserLabelByName(dry ? DRAFT_LABEL : APPLIED_LABEL) || GmailApp.createLabel(dry ? DRAFT_LABEL : APPLIED_LABEL);
   var left = {};
   candidates.forEach(function (l) { var c = String(l.country || "").toLowerCase(); left[c] = (left[c] || 0) + 1; });
@@ -237,6 +240,7 @@ function sendDaily() {
   var notes = replies.length ? ["ANSWERS (labelled " + REPLIED_LABEL + "), reply to them first:"].concat(replies.map(function (r) { return "- " + r; }), [""]) : [];
   notes = notes.concat(finished_(p, t, left, readQueue_(p, "toWrite"), done));
   var nf = day.filter(function (r) { return r[4] === "followup" && !r[5]; }).length;
+  day.filter(function (r) { return r[4] === "forward"; }).forEach(function (r) { notes.push("Sent again to " + r[1] + " (" + r[3] + "), " + r[5] + "."); });
   if (nf) notes.push(nf + " follow-up" + (nf > 1 ? "s" : "") + " sent to schools that had not answered after " + FOLLOW_UP_FROM_DAYS + " days.");
   var nb = Object.keys(bounced).length;
   if (nb) notes.push(nb + " address" + (nb > 1 ? "es" : "") + " bounced in the last " + RESEND_DAYS + " days: those schools count as not written, and get the letter at another address once one is found.");
@@ -365,6 +369,64 @@ function replyOutcome_(body) {
     return { kind: "portal", link: m ? m[0].replace(/[.,;]+$/, "") : "" };
   }
   return { kind: "", link: "" };
+}
+
+/** The organisation part of a domain: "hr.taylors.edu.my" -> "taylors.edu.my", "mail.school.org" -> "school.org". */
+function baseDomain_(d) {
+  var p = String(d || "").toLowerCase().split(".");
+  var n = p.length > 2 && p[p.length - 1].length === 2 && /^(?:edu|ac|com|co|org|net|gov|sch|or|ne|go)$/.test(p[p.length - 2]) ? 3 : 2;
+  return p.slice(-n).join(".");
+}
+
+/**
+ * The address a school's answer asks you to send the application to (Leo, 2026-12-21: Taylor's answered "submit
+ * your resume ... via taylent@taylors.edu.my"), or "". Only an address on the school's own domain, next to a word
+ * like "submit", "send", "via", and never one already in the thread (known).
+ */
+function redirectAddress_(text, known) {
+  var t = String(text || "").replace(/\s+/g, " ");
+  var seen = (known || []).map(function (a) { return String(a).toLowerCase(); });
+  var domains = seen.map(function (a) { return baseDomain_(a.split("@")[1]); });
+  var re = /(?:submit|send|sent|forward|direct|email|e-mail|write|apply|contact|via|to)\b[^.@]{0,80}?([A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/gi;
+  var m;
+  while ((m = re.exec(t))) {
+    var a = m[1].toLowerCase();
+    if (seen.indexOf(a) < 0 && domains.indexOf(baseDomain_(a.split("@")[1])) >= 0) return a;
+  }
+  return "";
+}
+
+/**
+ * Answers of the last 2 days that ask for the application at another address of the school: the original letter
+ * goes there again, with today's CV, once (not if that address had anything from you in RESEND_DAYS).
+ * Each is logged with status "forward". Returns one summary line per forward.
+ */
+function forwardRedirects_(me, cv, sheet, today) {
+  var out = [];
+  GmailApp.search("subject:(Leo Sevin) -from:me newer_than:2d", 0, 100).forEach(function (th) {
+    var msgs = th.getMessages();
+    var letter = msgs.filter(function (m) { return (addresses_(m.getFrom())[0] || "") === me; })[0];
+    var answer = msgs.filter(function (m) { var f = addresses_(m.getFrom())[0] || ""; return f !== me && replyKind_(f, m.getSubject()) === "reply"; }).pop();
+    if (!letter || !answer) return;
+    var fresh = freshText_(answer.getPlainBody());
+    var kind = replyOutcome_(fresh).kind;
+    if (kind === "vacancy" || kind === "foreign") return;
+    var known = addresses_(letter.getTo() + "," + letter.getCc() + "," + answer.getFrom() + "," + answer.getTo() + "," + answer.getCc()).filter(function (a) { return a !== me; });
+    var to = redirectAddress_(fresh, known);
+    if (!to || GmailApp.search("in:sent to:" + to + " newer_than:" + RESEND_DAYS + "d", 0, 1).length) return;
+    var from = addresses_(answer.getFrom())[0];
+    var intro = "As advised by " + from + ", I am sending my application to this address. My letter is below and my CV is attached.";
+    sheet.appendRow([today, to, "", letter.getSubject(), "forward", "asked by " + from]);
+    try {
+      GmailApp.sendEmail(to, letter.getSubject(), intro + "\n\n" + letter.getPlainBody(), {
+        htmlBody: "<p>" + intro + "</p><hr>" + letter.getBody(), attachments: [cv]
+      });
+      out.push(letter.getSubject() + ": sent again to " + to + ", as " + from + " asked.");
+    } catch (err) {
+      sheet.getRange(sheet.getLastRow(), 5, 1, 2).setValues([["error", String(err).slice(0, 200)]]);
+    }
+  });
+  return out;
 }
 
 /** The line in the daily summary for what an answer means; empty when it means nothing special. */
