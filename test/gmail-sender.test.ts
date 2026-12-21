@@ -224,3 +224,10 @@ test("an answer that names another school address sends the application there; a
   assert.equal(gs.baseDomain_("hr.taylors.edu.my"), "taylors.edu.my");
   assert.equal(gs.baseDomain_("mail.school.org"), "school.org");
 });
+
+test("the form link skips signature images and mail banners, and unwraps Google's redirect", () => {
+  assert.equal(gs.formLink_("Logo https://ci3.googleusercontent.com/mail-sig/AIorK4w then apply at https://gisthailand.org/jobs/inquiry/."), "https://gisthailand.org/jobs/inquiry/");
+  assert.equal(gs.formLink_("https://aka.ms/LearnAboutSenderIdentification please use https://form.jotform.com/220758826749471"), "https://form.jotform.com/220758826749471");
+  assert.equal(gs.formLink_("https://www.google.com/url?q=https://forms.gle/MbUmhJ2UJRMh57JGA&source=gmail&ust=1"), "https://forms.gle/MbUmhJ2UJRMh57JGA");
+  assert.equal(gs.formLink_("no link here"), "");
+});

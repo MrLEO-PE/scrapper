@@ -365,10 +365,22 @@ function replyOutcome_(body) {
   if (foreign.test(t)) return { kind: "foreign", link: "" };
   if (vacancy.test(t)) return { kind: "vacancy", link: "" };
   if (portal.test(t)) {
-    var m = /https?:\/\/[^\s<>")\]]+/i.exec(t);
-    return { kind: "portal", link: m ? m[0].replace(/[.,;]+$/, "") : "" };
+    return { kind: "portal", link: formLink_(t) };
   }
   return { kind: "", link: "" };
+}
+
+/** The first web address in an answer that is a page to apply on: not a signature image, a mail banner or a tracker; Google's redirect unwrapped. */
+function formLink_(t) {
+  var all = String(t || "").match(/https?:\/\/[^\s<>")\]]+/gi) || [];
+  for (var i = 0; i < all.length; i++) {
+    var u = all[i].replace(/[.,;]+$/, "");
+    var g = /^https?:\/\/(?:www\.)?google\.[a-z.]+\/url\?(?:[^#]*&)?q=([^&]+)/i.exec(u);
+    if (g) u = decodeURIComponent(g[1]);
+    if (/googleusercontent\.com|aka\.ms\/|\.(?:png|jpe?g|gif)(?:$|\?)|safelinks\.protection|unsubscribe|facebook\.com|instagram\.com|linkedin\.com|twitter\.com|x\.com\//i.test(u)) continue;
+    return u;
+  }
+  return "";
 }
 
 /** The organisation part of a domain: "hr.taylors.edu.my" -> "taylors.edu.my", "mail.school.org" -> "school.org". */
