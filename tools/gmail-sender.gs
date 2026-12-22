@@ -441,9 +441,10 @@ function answerMeaning_(text) {
   var o = replyOutcome_(text);
   if (o.kind) return o;
   var t = String(text || "").replace(/\s+/g, " ");
-  var invite = /\binterview|\b(?:schedule|arrange|set up|book|have|organi[sz]e) (?:a |an )?(?:short |quick |brief |first )?(?:call|meeting|chat|conversation|video call|zoom|teams call)|available (?:for|to have) (?:a |an )?(?:short |quick )?(?:call|chat|meeting|conversation)|(?:zoom|teams|google meet) (?:call|meeting|link)|\bshortlisted\b/i;
-  // "Only shortlisted candidates will be contacted for an interview" is a receipt, not an invitation.
-  var later = /only shortlisted|if (?:you are |you're )?shortlisted|shortlisted (?:candidates|applicants) (?:will|would)|should you be shortlisted|will (?:be in touch|contact you) (?:if|should|when)/i;
+  var invite = /\binterview(?!ed\b)|\b(?:schedule|arrange|set up|book|have|organi[sz]e) (?:a |an )?(?:short |quick |brief |first )?(?:call|meeting|chat|conversation|video call|zoom|teams call)|available (?:for|to have) (?:a |an )?(?:short |quick )?(?:call|chat|meeting|conversation)|(?:zoom|teams|google meet) (?:call|meeting|link)|\bshortlisted\b/i;
+  // "Only shortlisted candidates will be contacted for an interview" is a receipt, not an invitation; so are a
+  // cancelled slot and "we cannot arrange an interview" (seen in the Answers tab, 2026-12-22).
+  var later = /only shortlisted|if (?:you are |you're )?shortlisted|(?:shortlisted|successful|selected) (?:candidates|applicants) (?:will|would)|should you be shortlisted|selected for (?:an )?interview will|(?:will|be) (?:back )?(?:in touch|contact you) (?:if|should|when)|be back in touch if|\bcancel+ed this (?:appointment|event)|not sure we can arrange|unable to (?:arrange|schedule|offer) (?:an |you an )?interview/i;
   if (invite.test(t) && !later.test(t)) return { kind: "interview", link: "" };
   return { kind: "reply", link: "" };
 }
@@ -1139,6 +1140,13 @@ function logAnswers_(me, days) {
 /** Run once by hand from the editor: every answer of the last two years into the Answers tab. Safe to run again. */
 function logAllAnswers() {
   console.log(logAnswers_(Session.getEffectiveUser().getEmail().toLowerCase(), 730) + " answers added to the Answers tab");
+}
+
+/** Run by hand after the meanings change: the Answers tab is made again from Gmail, each answer read afresh. */
+function rebuildAnswers() {
+  var sh = logSheet_().getParent().getSheetByName(ANSWERS_TAB);
+  if (sh) sh.getParent().deleteSheet(sh);
+  logAllAnswers();
 }
 
 /** Totals since the start, for the summary and the Sender tab. */

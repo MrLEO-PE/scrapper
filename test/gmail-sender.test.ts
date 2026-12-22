@@ -262,6 +262,15 @@ test("an answer that asks to talk is an invitation; a receipt that mentions inte
   assert.equal(k("Unfortunately the position has already been filled."), "vacancy");
   assert.equal(k("Please apply online through our careers portal."), "portal");
   assert.equal(k("Thank you, we will review your application."), "reply");
+  // Receipts and dead ends that name an interview, as they came in (2026-12-22), reworded.
+  assert.equal(k("We will read your material and be back in touch if we would like to move forward with an interview."), "reply");
+  assert.equal(k("Only candidates selected for an interview will be contacted."), "reply");
+  assert.equal(k("You need to decide by Monday, as we have other candidates that we have interviewed."), "reply");
+  assert.equal(k("HR has canceled this appointment. Interview with the candidate, Friday 9am."), "reply");
+  assert.equal(k("I'm not sure we can arrange an interview before the end of the month."), "reply");
+  // Still invitations: a slot asked for, an interview being arranged.
+  assert.equal(k("Please let me know your availability for a quick online interview."), "interview");
+  assert.equal(k("We are arranging the interview schedule and will get back to you once a time is confirmed."), "interview");
   assert.equal(gs.schoolInSubject_("Re: Leo Sevin — Application: PE Teacher — Harrow Bangkok"), "Harrow Bangkok");
   assert.equal(gs.schoolInSubject_("Your application"), "");
 });
