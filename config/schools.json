@@ -520,6 +520,114 @@
       "country": "India",
       "city": "New Delhi",
       "on": true
+    },
+    {
+      "name": "United World Colleges (group careers page)",
+      "website": "https://www.uwc.org",
+      "careers": "https://www.uwc.org/careers",
+      "on": true
+    },
+    {
+      "name": "UWC Thailand",
+      "website": "https://www.uwcthailand.ac.th",
+      "country": "Thailand",
+      "city": "Phuket",
+      "on": false,
+      "note": "Unreadable by the scraper (403 / robots / no careers page, Dec 2026); covered by the Claude gaps check."
+    },
+    {
+      "name": "UWC ISAK Japan",
+      "website": "https://uwcisak.jp",
+      "country": "Japan",
+      "city": "Karuizawa",
+      "on": true
+    },
+    {
+      "name": "UWC Changshu China",
+      "website": "https://www.uwcchina.org",
+      "country": "China",
+      "city": "Changshu",
+      "on": false,
+      "note": "Unreadable by the scraper (403 / robots / no careers page, Dec 2026); covered by the Claude gaps check."
+    },
+    {
+      "name": "UWC Mahindra College",
+      "website": "https://www.muwci.net",
+      "country": "India",
+      "city": "Pune",
+      "on": false,
+      "note": "Unreadable by the scraper (403 / robots / no careers page, Dec 2026); covered by the Claude gaps check."
+    },
+    {
+      "name": "Li Po Chun United World College",
+      "website": "https://www.lpcuwc.edu.hk",
+      "country": "Hong Kong",
+      "city": "Hong Kong",
+      "on": true
+    },
+    {
+      "name": "Malvern College International (group careers page)",
+      "website": "https://www.malverncollege.org.uk",
+      "careers": "https://www.malverncollege.org.uk/about-us/work-with-us/",
+      "on": true
+    },
+    {
+      "name": "SABIS (group careers portal)",
+      "website": "https://careers.sabis.net",
+      "careers": "https://careers.sabis.net/",
+      "on": true
+    },
+    {
+      "name": "Invictus Education (group careers page)",
+      "website": "https://invictus.education",
+      "careers": "https://invictus.education/page/?title=Careers&pid=9",
+      "on": true
+    },
+    {
+      "name": "Global Indian International School (group careers portal)",
+      "website": "https://careers.smartlearn.com",
+      "careers": "https://careers.smartlearn.com/gsg",
+      "on": true
+    },
+    {
+      "name": "Fairview International School",
+      "website": "https://fairview.edu.my",
+      "careers": "https://fairview.edu.my/work-with-us/",
+      "country": "Malaysia",
+      "on": true
+    },
+    {
+      "name": "KinderWorld / Singapore International School Vietnam",
+      "website": "https://www.kinderworld.net",
+      "careers": "https://www.kinderworld.net/careers",
+      "country": "Vietnam",
+      "on": true
+    },
+    {
+      "name": "GEMS Education (group careers page)",
+      "website": "https://www.gemseducation.com",
+      "careers": "https://www.gemseducation.com/careers",
+      "on": true
+    },
+    {
+      "name": "Aga Khan Academy Hyderabad",
+      "website": "https://www.agakhanacademies.org",
+      "careers": "https://www.agakhanacademies.org/general/employment-opportunities/",
+      "country": "India",
+      "city": "Hyderabad",
+      "on": true
+    },
+    {
+      "name": "ACG Education (group careers page)",
+      "website": "https://www.acgedu.com",
+      "careers": "https://www.acgedu.com/careers",
+      "on": true
+    },
+    {
+      "name": "Maple Bear (group careers page)",
+      "website": "https://www.maplebear.ca",
+      "careers": "https://www.maplebear.ca/careers/",
+      "on": true
     }
   ]
 }
