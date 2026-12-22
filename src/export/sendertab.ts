@@ -45,6 +45,7 @@ The settings live in your Google script, not on this public page. This browser o
 
 <form id="snd-main" class="snd-box" hidden>
   <p id="snd-state" class="snd-state"></p>
+  <p id="snd-totals" class="snd-meta"></p>
 
   <h2 class="nr-h">Where first</h2>
   <label>Add a country <select id="snd-add"></select></label>
@@ -69,7 +70,8 @@ The settings live in your Google script, not on this public page. This browser o
 <section id="snd-letters-box" class="snd-box" hidden>
   <h2 class="nr-h">Letters</h2>
   <p class="nr-note">The ready letters in your places, in the order they go. Tick the ones to send, open one to read or rewrite it.
-  Your version replaces the generated one and is kept in your Google Drive, never on this site.</p>
+  Your version replaces the generated one and is kept in your Google Drive, never on this site. Under each school: what the scraper
+  has learned about it over time, and what passed between you. "Not interested" stops every letter and follow-up to it.</p>
   <p class="snd-actions"><button type="button" class="nr-btn" id="snd-load">Refresh the list</button>
     <select id="snd-show" aria-label="Which letters to show"><option value="all">All letters</option><option value="ready">Ready to go</option><option value="write">Waiting for your line</option></select>
     <span id="snd-lcount" class="snd-meta"></span></p>
@@ -114,6 +116,12 @@ export const SENDER_TAB_CSS = `
   .snd-letters textarea { font: inherit; font-size: 13.5px; line-height: 1.45; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; width: 100%; box-sizing: border-box; }
   .snd-letters input.snd-subj { font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
   .snd-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 1px 5px; }
+  .snd-letters > li.snd-no { opacity: .55; }
+  .snd-letters > li.snd-no b { text-decoration: line-through; }
+  .snd-file { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
+  .snd-file li { margin: 2px 0; }
+  .snd-file b { color: var(--fg); font-weight: 600; }
+  .snd-letters .snd-chead > .nr-btn { margin-left: auto; }
 `;
 
 export const SENDER_TAB_SCRIPT = `
@@ -270,27 +278,42 @@ export const SENDER_TAB_SCRIPT = `
   var GAP = "[YOUR LINE";
   function written(l) { return !l.needsYou || !!(l.edit && l.edit.bodyText && l.edit.bodyText.indexOf(GAP) < 0); }
   function countLetters() {
-    var t = letters.filter(function (l) { return l.edit && l.edit.ok && written(l); }).length;
-    var w = letters.filter(function (l) { return !written(l); }).length;
-    $("snd-lcount").textContent = (letters.length - w) + " ready to go · " + w + " waiting for your line · " + t + " ticked to send";
+    var live = letters.filter(function (l) { return !l.no; });
+    var t = live.filter(function (l) { return l.edit && l.edit.ok && written(l); }).length;
+    var w = live.filter(function (l) { return !written(l); }).length;
+    var n = letters.length - live.length;
+    $("snd-lcount").textContent = (live.length - w) + " ready to go · " + w + " waiting for your line · " + t + " ticked to send" + (n ? " · " + n + " not interested" : "");
   }
   function filterLetters() {
     var show = $("snd-show").value;
     Array.prototype.forEach.call($("snd-letters").children, function (li, i) {
       var l = letters[i];
-      li.hidden = !!l && ((show === "ready" && !written(l)) || (show === "write" && written(l)));
+      li.hidden = !!l && ((show === "ready" && (!written(l) || l.no)) || (show === "write" && written(l)));
     });
+  }
+  // Not interested is a site mark like the Email tab's, kept in your Drive by the marks sync (markssync.ts):
+  // the sender sends that address no letter and no follow-up.
+  function markNo(l, on) {
+    var key = String(l.to).toLowerCase();
+    var m = {};
+    try { m = JSON.parse(localStorage.getItem("email-marks") || "{}") || {}; } catch (e) { m = {}; }
+    if (on) m[key] = { s: "skipped", at: new Date().toISOString() }; else delete m[key];
+    try { localStorage.setItem("email-marks", JSON.stringify(m)); } catch (e) { /* private window */ }
+    if (window.syncMarks) window.syncMarks();
+    l.no = on;
   }
   function renderLetters() {
     var ol = $("snd-letters");
     ol.textContent = "";
     $("snd-letters-box").hidden = false;
     letters.forEach(function (l) {
-      var li = el("li", l.edit && l.edit.ok && written(l) ? "ticked" : "");
+      var li = el("li", l.no ? "snd-no" : l.edit && l.edit.ok && written(l) ? "ticked" : "");
+      var top = el("div", "snd-chead");
       var head = el("label", "snd-check");
       var tick = el("input");
       tick.type = "checkbox";
       tick.checked = !!(l.edit && l.edit.ok && written(l));
+      tick.disabled = !!l.no;
       head.appendChild(tick);
       head.appendChild(el("b", "", l.school || l.to));
       head.appendChild(el("span", "snd-meta", [l.city, l.country].filter(Boolean).join(", ") + " · " + l.to));
@@ -301,7 +324,24 @@ export const SENDER_TAB_SCRIPT = `
       };
       setBadge();
       head.appendChild(badge);
-      li.appendChild(head);
+      top.appendChild(head);
+      var noBtn = btn(l.no ? "Not interested ✓ · undo" : "Not interested", function () {
+        markNo(l, !l.no);
+        noBtn.textContent = l.no ? "Not interested ✓ · undo" : "Not interested";
+        tick.disabled = !!l.no;
+        li.className = l.no ? "snd-no" : tick.checked ? "ticked" : "";
+        countLetters();
+      });
+      noBtn.title = "No letter and no follow-up to this address. Kept in your Google Drive.";
+      top.appendChild(noBtn);
+      li.appendChild(top);
+      // The school's file: what the scraper learned over time, and what passed between you.
+      if (l.memo || (l.history && l.history.length)) {
+        var file = el("ul", "snd-file");
+        if (l.memo) { var m = el("li"); m.appendChild(el("b", "", "Known: ")); m.appendChild(document.createTextNode(l.memo)); file.appendChild(m); }
+        (l.history || []).forEach(function (h) { var p = el("li"); p.appendChild(el("b", "", "With you: ")); p.appendChild(document.createTextNode(h)); file.appendChild(p); });
+        li.appendChild(file);
+      }
       if (l.needsYou) li.appendChild(el("p", "nr-note", "Why: " + l.why + ". Replace the [YOUR LINE …] gap with one true sentence about this school, save, then tick."));
 
       var more = el("details");
@@ -376,6 +416,7 @@ export const SENDER_TAB_SCRIPT = `
       (st.PAUSE_UNTIL ? " Paused until " + st.PAUSE_UNTIL + "." : "") +
       " Today " + s.today + " of " + s.cap + ". Next run: " + s.next + " letters, out of " + s.waiting + " ready and " + (s.toWrite || 0) + " waiting for your line" +
       (st.TICK_TO_SEND !== "false" ? " (" + s.ticked + " ticked)." : ".");
+    $("snd-totals").textContent = s.totals ? "So far: " + s.totals + "." : "";
   }
 
   $("snd-add").onchange = function () {

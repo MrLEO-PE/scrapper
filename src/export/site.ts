@@ -149,14 +149,14 @@ export function buildSite(opts: SiteOptions): { dir: string; jobs: number; schoo
    */
   writeHtml(join(dir, "applied.html"), [...open, ...closed], opts.fields, "job", "Roles you have applied for", {
     nav: navFor("applied.html"),
-    note: "marked in this browser, so this list is per-device — `npm run track` is the permanent record",
+    note: "marked in this browser and kept in your Google Drive while the Sender tab is connected, so another browser gets them too",
     view: "applied",
   });
 
   // Roles you chose to hide. Built from the same rows, filtered in the browser.
   writeHtml(join(dir, "skipped.html"), [...open, ...closed], opts.fields, "job", "Roles you are not interested in", {
     nav: navFor("skipped.html"),
-    note: "marked in this browser — click the 🚫 button to bring a role back to Open roles",
+    note: "kept in your Google Drive while the Sender tab is connected — click the 🚫 button to bring a role back to Open roles",
     view: "skipped",
   });
 

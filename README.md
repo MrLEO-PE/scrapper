@@ -373,6 +373,30 @@ A name the scraper reads off a web page is only a *candidate*. Letters greet
 Confirmations are stored in `config/verified-names.json` and expire after
 270 days (nine months), after which the letter flags it and goes generic again.
 
+## Where your data lives, and for how long
+
+Everything the scraper learns is kept, so each hiring season makes it more exact. No run deletes any of it.
+
+| What | Where | Who can read it | Kept |
+|---|---|---|---|
+| Every PE advert ever seen: title, dates, pay, benefits, open or closed | `data/jobs.db`, committed by each run | public | for good; a closed advert stays as history |
+| What each school is: site, curriculum, fees, addresses, head | `data/jobs.db` | public | for good; a new fact replaces an old one, an empty one never erases it |
+| What each school answered (no post, use our form, no foreigners), by school | `data/outcomes.jsonl` | public, no address in it | for good, append-only |
+| Every letter, follow-up, forward and thank-you | the "Jobs sender log" sheet in your Google Drive | you | for good |
+| Every answer a school sent you, with what it means and their words | the "Answers" tab of that sheet | you | for good |
+| Your ticks and rewritten letters | `jobs-sender-edits.json` in your Drive | you | for good |
+| Your site marks: applied, not interested, No robot ticks | your browser, and `jobs-sender-marks.json` in your Drive | you | for good; another browser gets them back |
+| Sender settings, `NEVER_WRITE` and `NO_FOLLOW_UP` lists | the script's properties | you | until you change them |
+
+The marks reach your Drive from any page of the site once that browser is connected on the Sender tab.
+Each scrape reads them before it picks the letters: a school you applied to in the last 60 days, or an
+address you marked not interested, gets no letter. They go into the runner's temp folder, never the repo.
+
+Each letter in the Sender tab carries the school's file: what the scraper knows (its PE adverts, the months
+it recruits in once two seasons show it, pay and benefits seen, its last answer) and what passed between you
+(letters, follow-ups, answers). To fill the Answers tab with the last two years once, run `logAllAnswers` in
+the Apps Script editor; the morning runs keep it up to date after that.
+
 ## Tracking what you have applied to
 
 The sheet tells you what exists. This tells you where **you** stand with it — which turns a list

@@ -253,3 +253,73 @@ test("a no in any wording counts as a decline; the thank-you waits 5 to 10 minut
     assert.ok(d >= 5 && d <= 10, `delay ${d}`);
   }
 });
+
+test("an answer that asks to talk is an invitation; a receipt that mentions interviews is not", () => {
+  const k = (t: string) => gs.answerMeaning_(t).kind;
+  assert.equal(k("We would like to invite you for an interview next week."), "interview");
+  assert.equal(k("Are you available for a short call on Thursday?"), "interview");
+  assert.equal(k("Only shortlisted candidates will be contacted for an interview."), "reply");
+  assert.equal(k("Unfortunately the position has already been filled."), "vacancy");
+  assert.equal(k("Please apply online through our careers portal."), "portal");
+  assert.equal(k("Thank you, we will review your application."), "reply");
+  assert.equal(gs.schoolInSubject_("Re: Leo Sevin — Application: PE Teacher — Harrow Bangkok"), "Harrow Bangkok");
+  assert.equal(gs.schoolInSubject_("Your application"), "");
+});
+
+test("the site's marks merge in, an undo drops one, and a bad value is never kept", () => {
+  const stored = { "applied-dates": { "tes:1": "2026-12-01T00:00:00Z" }, "email-marks": { "a@x.org": { s: "applied", at: "2026-11-01" } } };
+  const out = JSON.parse(JSON.stringify(gs.applyMarks_(stored,
+    { "skipped-dates": { "tes:2": "2026-12-22T01:00:00Z" }, "email-marks": { "b@y.org": { s: "skipped", at: "2026-12-22" }, "c@z.org": { s: "x".repeat(300) }, "d@z.org": null }, "norobot-ticked": { "rcpt|d@w.org": 1 }, "evil": { k: "v" } },
+    { "applied-dates": ["tes:1"] })));
+  assert.deepEqual(out, {
+    "applied-dates": {},
+    "skipped-dates": { "tes:2": "2026-12-22T01:00:00Z" },
+    "email-marks": { "a@x.org": { s: "applied", at: "2026-11-01" }, "b@y.org": { s: "skipped", at: "2026-12-22" } },
+    "norobot-ticked": { "rcpt|d@w.org": 1 },
+  });
+  // Not interested blocks the letter at any of the school's addresses; NEVER_WRITE still blocks too.
+  const no = gs.notInterested_(out);
+  const ok = gs.wanted_({ NEVER_WRITE: "@own.edu.my" }, no);
+  assert.equal(ok({ to: "B@y.org" }), false);
+  assert.equal(ok({ to: "hr@q.org", also: ["b@y.org"] }), false);
+  assert.equal(ok({ to: "hr@own.edu.my" }), false);
+  assert.equal(ok({ to: "hr@q.org" }), true);
+});
+
+test("the totals and a school's file come from the log and the Answers tab", () => {
+  const rows = [
+    ["2026-10-22", "admissions@school.my", "School", "Leo Sevin — Application", "sent", ""],
+    ["2026-12-21", "hr@school.my", "School", "Leo Sevin — Application", "sent", ""],
+    ["2026-12-21", "info@other.org", "Other", "s", "sent", "already in Gmail Sent (you wrote to this school in the last 60 days), skipped"],
+    ["2026-11-02", "old@me.com", "", "", "sent", "from the sent log on your PC"],
+  ];
+  const answers = [["2026-12-22", "sereena@school.my", "hr@school.my", "School", "vacancy", "", "no PE post", "m1", "t1"]];
+  const t = JSON.parse(JSON.stringify(gs.tally_(rows, answers, "2026-12-16")));
+  assert.deepEqual(t, { letters: 3, lettersWeek: 1, answers: 1, answersWeek: 1, kinds: { vacancy: 1 } });
+  assert.equal(gs.totalsLine_(t), "3 letters · 1 answer (1 no PE post) · last 7 days: 1 letter, 1 answer");
+  const file = JSON.parse(JSON.stringify(gs.historyFor_(gs.pastIndex_(rows, answers), ["recruitment@school.my"])));
+  assert.deepEqual(file, [
+    "2026-10-22 · letter to admissions@school.my",
+    "2026-12-21 · letter to hr@school.my",
+    "2026-12-22 · answer from sereena@school.my: no PE post now",
+  ]);
+});
+
+test("the summary puts invitations first and groups the day's letters by country", () => {
+  const m = gs.summaryMail_(false, null,
+    [{ school: "A", country: "Malaysia" }, { school: "B", country: "Thailand" }, { school: "C", country: "Malaysia" }], [],
+    [{ from: "x@a.my", school: "A", kind: "vacancy", link: "", thread: "t1" }, { from: "y@b.th", school: "B", kind: "interview", link: "", thread: "t2" }],
+    ["Malaysia: every ready letter has gone."], "3 letters · 2 answers");
+  assert.ok(m.text.indexOf("B (y@b.th): wants to talk") < m.text.indexOf("A (x@a.my): no PE post now"));
+  assert.ok(m.text.includes("Malaysia (2): A, C") && m.text.includes("Thailand (1): B"));
+  assert.ok(m.html.includes("<b>B (y@b.th): wants to talk: answer today</b>"));
+  assert.ok(m.html.includes("#all/t2") && m.text.includes("SO FAR: 3 letters · 2 answers"));
+  assert.ok(!gs.summaryMail_(false, null, [{ school: "<script>", country: "X" }], [], [], [], "").html.includes("<script>"));
+});
+
+test("a no that names the post still counts as a decline (Marlborough, 2026-12-22)", () => {
+  const k = (t: string) => gs.replyOutcome_(t).kind;
+  assert.equal(k("Unfortunately, we do not have any PE Teacher position available at the moment. Should you find a position of interest, an application can be submitted through the MyNewTerm recruitment system."), "vacancy");
+  assert.equal(k("There is no PE teaching post this year."), "vacancy");
+  assert.equal(k("Please apply through our recruitment portal."), "portal");
+});

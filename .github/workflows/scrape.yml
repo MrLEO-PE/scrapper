@@ -185,9 +185,29 @@ jobs:
       - name: Post the ready letters to the Gmail sender
         if: env.SENDER_URL != '' && env.SENDER_SECRET != ''
         continue-on-error: true
+        # Your marks from the site (roles and addresses applied to or not wanted), kept in your Drive by the
+        # sender, are read into files in the runner's temp folder, never the repo: the letters then skip
+        # schools you applied to in the last 60 days and addresses you ruled out.
+        env:
+          SCRAPPER_LEDGER: ${{ runner.temp }}/applications.jsonl
+          SCRAPPER_SKIP_LOG: ${{ runner.temp }}/skip-log.jsonl
+          SCRAPPER_SENT_LOG: ${{ runner.temp }}/sent-log.jsonl
         run: |
+          curl -sS -L --max-time 120 -H "Content-Type: application/json" -o "$RUNNER_TEMP/marks.json" -d "$(jq -cn --arg s "$SENDER_SECRET" '{secret: $s, action: "marks"}')" "$SENDER_URL" || true
+          # Never fatal: a problem here must not stop the letters being posted, so every command sits in a test.
+          if jq -e '.ok == true' "$RUNNER_TEMP/marks.json" > /dev/null 2>&1 && jq '.marks | (.["email-marks"] // {}) as $e | {applied: (.["applied-dates"] // {}), skipped: (.["skipped-dates"] // {}),
+                emailApplied: ($e | with_entries(select((.value | type) == "object" and .value.s == "applied")) | map_values(.at // "")),
+                emailSkipped: ($e | with_entries(select((.value | type) == "object" and .value.s == "skipped")) | map_values(.at // ""))}' \
+              "$RUNNER_TEMP/marks.json" > "$RUNNER_TEMP/marks-import.json" 2> /dev/null; then
+            # The import names schools and roles, and this log is public: counts only.
+            node --experimental-strip-types --no-warnings src/cli.ts import-marks "$RUNNER_TEMP/marks-import.json" > /dev/null 2>&1 || echo "::warning::Your marks could not be read into the queue this run."
+            echo "Marks read from the sender: $(jq '(.applied | length) + (.emailApplied | length)' "$RUNNER_TEMP/marks-import.json") applied, $(jq '(.skipped | length) + (.emailSkipped | length)' "$RUNNER_TEMP/marks-import.json") not interested."
+          else
+            echo "No marks from the sender this run."
+          fi
+          rm -f "$RUNNER_TEMP/marks.json" "$RUNNER_TEMP/marks-import.json"
           node --experimental-strip-types --no-warnings src/cli.ts ready --limit 6000
-          jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, also, subject, school, country, city, advert, bodyHtml, bodyText}], toWrite: [(.toWrite // [])[] | {to, also, subject, school, country, city, why, bodyText}]}' \
+          jq -c --arg secret "$SENDER_SECRET" '{secret: $secret, letters: [.letters[] | {to, also, subject, school, country, city, advert, memo, bodyHtml, bodyText}], toWrite: [(.toWrite // [])[] | {to, also, subject, school, country, city, why, memo, bodyText}]}' \
             data/ready-queue.json > "$RUNNER_TEMP/queue.json"
           curl -sS -L --max-time 60 -H "Content-Type: application/json" -o "$RUNNER_TEMP/reply.json" -d @"$RUNNER_TEMP/queue.json" "$SENDER_URL"
           rm -f "$RUNNER_TEMP/queue.json" data/ready-queue.json data/sheet-queue.csv

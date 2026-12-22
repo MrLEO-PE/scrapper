@@ -19,6 +19,7 @@ import { loadFaith } from "./../faithscan.ts";
 import { heldByOutcome, loadOutcomes } from "../outcomes.ts";
 import { loadPortals } from "../portalscan.ts";
 import { classifyEmail } from "../enrich/email.ts";
+import { schoolMemos } from "./schoolmemo.ts";
 
 export const READY_QUEUE_PATH = join(process.cwd(), "data", "ready-queue.json");
 export const SHEET_QUEUE_PATH = join(process.cwd(), "data", "sheet-queue.csv");
@@ -71,7 +72,8 @@ export function notReadyReason(r: Recipient): string | null {
   }
   if (writtenRecently(r)) return "already written to in the last two months";
   if (r.skipped) return "marked not interested";
-  if (r.applications.length) return "already applied (recruitment process under way)";
+  // An application holds the school for 60 days, the same as a letter (Leo, 2026-12-07); an answer holds it in the sender.
+  if (r.appliedRecently) return "already applied (recruitment process under way)";
   return null;
 }
 
@@ -86,7 +88,7 @@ export const YOUR_LINE = "[YOUR LINE: one sentence on why this school — someth
 
 /** Why a letter waits for your line, or null when it is ready, already sent, or blocked for another reason. */
 export function toWriteReason(r: Recipient): string | null {
-  if (r.missing.length || writtenRecently(r) || r.skipped || r.applications.length) return null;
+  if (r.missing.length || writtenRecently(r) || r.skipped || r.appliedRecently) return null;
   const why = notReadyReason(r);
   if (!why || !/^(?:no fact held|no value line|needs a check)/.test(why)) return null;
   return why.startsWith("needs a check") ? "head's name not confirmed, so the letter greets the team" : "no line about this school yet";
@@ -179,6 +181,9 @@ export async function writeReadyQueue(
   const readyAll = recipients.filter((r) => !notReadyReason(r));
   const ready = readyAll.slice(0, limit);
   const cvOk = !!cvPath && existsSync(cvPath);
+  // What the scraper learned about each school over time, for its card in the Sender tab.
+  const memos = schoolMemos(recipients.flatMap((r) => r.schools.map((s) => s.school_key)));
+  const memo = (r: Recipient) => r.schools.map((s) => memos.get(s.school_key)).find(Boolean) ?? "";
 
   const queue = {
     generated: new Date().toISOString(),
@@ -203,6 +208,7 @@ export async function writeReadyQueue(
       bodyText: r.body,
       // A school with an open PE advert is hiring now: the sender writes to it before the country order.
       advert: r.hookKind === "advert" && /\b(?:PE|P\.E\.|physical education|sports?|health)\b/i.test(r.subject) && !/casual|swim|instructor|lifeguard|relief|supply|assistant|aide|volunteer|part-time|coach/i.test(r.subject),
+      memo: memo(r),
       afterSend: `npm run mark-sent -- ${r.email}`,
     })),
     // Not ready only for want of a line about the school: you write that line in the Sender tab.
@@ -215,6 +221,7 @@ export async function writeReadyQueue(
       country: r.country,
       city: r.city,
       why: toWriteReason(r),
+      memo: memo(r),
       bodyText: withYourLine(r.body),
     })),
   };

@@ -13,6 +13,7 @@ import { findSkipped } from "../ledger.ts";
 import { daysUntil, ledger, resolveFields, type FieldContext, type FieldDef } from "./fields.ts";
 import { JOB_LAYOUT } from "./layout.ts";
 import { GMAIL } from "./emailtab.ts";
+import { MARKS_SYNC_SCRIPT } from "./markssync.ts";
 
 export interface SheetRow {
   job?: JobRow;
@@ -360,6 +361,7 @@ ${body}
   });
 </script>
 ${opts.extraScript ? `<script>${opts.extraScript}</script>` : ""}
+<script>${MARKS_SYNC_SCRIPT}</script>
 </body></html>`;
 
   mkdirSync(dirname(path), { recursive: true });
@@ -777,6 +779,7 @@ document.querySelectorAll("th").forEach((th, i) => {
   });
 });
 </script>
+<script>${MARKS_SYNC_SCRIPT}</script>
 </body></html>`;
 
   mkdirSync(dirname(path), { recursive: true });

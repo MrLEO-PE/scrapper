@@ -35,6 +35,13 @@
  * ("jobs-sender-edits.json"), never in the repo, and your text replaces the
  * generated one when that letter goes.
  *
+ * KEPT FOR GOOD (Leo, 2026-12-22). Every school answer goes once into the
+ * "Answers" tab of the log sheet (date, who, what it means, their words), so
+ * what each school told you never depends on a Gmail search window. The site's
+ * marks (applied, not interested, ticks) live in a private Drive file
+ * ("jobs-sender-marks.json") as well as in the browser: no browser holds the
+ * only copy, and an address marked not interested gets no letter.
+ *
  * NOT TWICE IN TWO MONTHS. A school is skipped when the log sheet or your Gmail
  * Sent folder holds a letter to any of its addresses from the last RESEND_DAYS
  * (60); after that it may get a new one. A letter is logged before the send, so
@@ -70,6 +77,12 @@ var SIGNATURE = ["Kind regards,", "Leo SEVIN", "Coordinator and Physical Educati
 var LOG_NAME = "Jobs sender log";
 var QUEUE_NAME = "jobs-sender-queue.json";
 var EDITS_NAME = "jobs-sender-edits.json";
+var MARKS_NAME = "jobs-sender-marks.json";
+// The site's marks, by the browser key each tab keeps them under: adverts applied to or not wanted, addresses, No robot ticks.
+var MARK_KINDS = ["applied-dates", "skipped-dates", "email-marks", "norobot-ticked"];
+var ANSWERS_TAB = "Answers";
+// What an answer means, in the words the summary and the Sender tab use.
+var MEANS = { interview: "wants to talk: answer today", portal: "asks you to apply on their form", vacancy: "no PE post now", foreign: "no foreign teachers", reply: "wrote back" };
 // The application threads, sent and received, that npm run sync-sent reads back (your letters' subjects carry both).
 var HISTORY_QUERY = "subject:(Leo Sevin Application) newer_than:2y";
 
@@ -116,6 +129,18 @@ function doPost(e) {
       writeEdits_(edits);
       return json_({ ok: true, edit: edits[r.to] || null });
     } finally { lock.releaseLock(); }
+  }
+
+  // The site's marks, sent by every page while the Sender tab is connected: kept in your Drive, so no browser holds the only copy.
+  if (body.action === "marks") {
+    var mlock = LockService.getScriptLock();
+    mlock.waitLock(20000);
+    try {
+      var stored = readMarks_(props.getProperties());
+      var merged = applyMarks_(stored, body.set || {}, body.drop || {});
+      if (JSON.stringify(merged) !== JSON.stringify(stored)) writeMarks_(merged);
+      return json_({ ok: true, marks: merged });
+    } finally { mlock.releaseLock(); }
   }
 
   if (body.action === "sync") {
@@ -200,6 +225,8 @@ function sendDaily() {
   var me = Session.getEffectiveUser().getEmail().toLowerCase();
   var lines = [];
   var errors = [];
+  // Every answer of the last days into the Answers tab, during a pause too: what schools tell you is kept for good.
+  try { logAnswers_(me, 3); } catch (err) { console.log("answers tab: " + err); }
   // A holiday pause is quiet: no summary every morning to say nothing happened.
   if (p.PAUSE_UNTIL && today < p.PAUSE_UNTIL) return console.log("paused until " + p.PAUSE_UNTIL);
 
@@ -212,9 +239,8 @@ function sendDaily() {
   var room = dailyCap_(p, p.FIRST_SEND_DATE || today, today) - countToday_(sheet, today, dry);
   if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
   var edits = readEdits_(p);
-  var queue = readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits)).filter(function (l) {
-    return l && !listed_(p.NEVER_WRITE, l.to) && !(l.also || []).some(function (a) { return listed_(p.NEVER_WRITE, a); });
-  });
+  var no = notInterested_(readMarks_(p));
+  var queue = readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits)).filter(wanted_(p, no));
   var t = targets_(p);
   // Every letter that may go, top school first within each destination; today's number is taken from the top.
   var candidates = pickLetters_(applyEdits_(queue, edits, tickOnly_(p)), done, t, 1e6);
@@ -228,7 +254,7 @@ function sendDaily() {
   // Follow-ups first, inside the same daily number: one each, 10 to 14 days on, when nobody answered.
   if (!dry) {
     followUpsDue_(normalRows_(sheet, tz), today, bounced).slice(0, budget).forEach(function (f) {
-      if (listed_(p.NEVER_WRITE, f.email) || listed_(p.NO_FOLLOW_UP, f.email) || answered_(f.email, me)) return;
+      if (listed_(p.NEVER_WRITE, f.email) || listed_(p.NO_FOLLOW_UP, f.email) || no[f.email] || answered_(f.email, me)) return;
       sheet.appendRow([today, f.email, f.school, "Re: " + f.subject, "followup", ""]);
       var row = sheet.getLastRow();
       try {
@@ -289,17 +315,19 @@ function sendDaily() {
 
   // The day's summary, once, with the last run: answers first, then the whole morning's sends.
   var day = normalRows_(sheet, tz).filter(function (r) { return r[0] === today; });
-  var replies = newReplies_(me);
-  var notes = replies.length ? ["ANSWERS (labelled " + REPLIED_LABEL + "), reply to them first:"].concat(replies.map(function (r) { return "- " + r; }), [""]) : [];
-  notes = notes.concat(finished_(p, t, left, readQueue_(p, "toWrite"), done));
+  var answers = newReplies_(me);
+  var notes = finished_(p, t, left, readQueue_(p, "toWrite"), done);
   var nf = day.filter(function (r) { return r[4] === "followup" && !r[5]; }).length;
   day.filter(function (r) { return r[4] === "forward"; }).forEach(function (r) { notes.push("Sent again to " + r[1] + " (" + r[3] + "), " + r[5] + "."); });
   if (nf) notes.push(nf + " follow-up" + (nf > 1 ? "s" : "") + " sent to schools that had not answered after " + FOLLOW_UP_FROM_DAYS + " days.");
   var nb = Object.keys(bounced).length;
   if (nb) notes.push(nb + " address" + (nb > 1 ? "es" : "") + " bounced in the last " + RESEND_DAYS + " days: those schools count as not written, and get the letter at another address once one is found.");
-  var sentToday = day.filter(function (r) { return r[4] === (dry ? "draft" : "sent") && !r[5]; }).map(function (r) { return r[2] || r[1]; });
+  // The log has no country; the queue does, for every letter that went this morning.
+  var countryOf = {};
+  queue.forEach(function (l) { countryOf[String(l.to).toLowerCase()] = l.country || ""; });
+  var sentToday = day.filter(function (r) { return r[4] === (dry ? "draft" : "sent") && !r[5]; }).map(function (r) { return { school: r[2] || r[1], country: countryOf[r[1]] || "" }; });
   var errorsToday = day.filter(function (r) { return r[4] === "error"; }).map(function (r) { return r[1] + ": " + r[5]; });
-  return summary_(p, dry, null, sentToday, errorsToday, notes);
+  return summary_(p, dry, null, sentToday, errorsToday, { answers: answers, notes: notes });
 }
 
 /** One line per destination you picked that has no ready letter left, saying what happens next. */
@@ -380,7 +408,7 @@ function answered_(email, me) {
   });
 }
 
-/** Answers that came in over the last day to your applications, each thread labelled Jobs/Replied: "Sender: subject". */
+/** Answers that came in over the last day to your applications, each thread labelled Jobs/Replied: {from, school, kind, link, thread}. */
 function newReplies_(me) {
   var label = GmailApp.getUserLabelByName(REPLIED_LABEL) || GmailApp.createLabel(REPLIED_LABEL);
   var since = new Date(Date.now() - 86400000);
@@ -392,9 +420,32 @@ function newReplies_(me) {
     })[0];
     if (!answer) return;
     th.addLabel(label);
-    out.push(answer.getFrom() + ": " + th.getFirstMessageSubject() + outcomeNote_(replyOutcome_(freshText_(answer.getPlainBody()))));
+    var o = answerMeaning_(freshText_(answer.getPlainBody()));
+    out.push({ from: addresses_(answer.getFrom())[0] || answer.getFrom(), school: schoolInSubject_(th.getFirstMessageSubject()), kind: o.kind, link: o.link, thread: th.getId() });
   });
   return out;
+}
+
+/** The school a letter's subject names: "Leo Sevin — Application: PE Teacher — Harrow Bangkok" -> "Harrow Bangkok". */
+function schoolInSubject_(subject) {
+  var parts = String(subject || "").split(/\s+—\s+/);
+  return parts.length > 2 ? parts[parts.length - 1].trim() : "";
+}
+
+/**
+ * What an answer means, for the Answers tab, the summary and the Sender tab: one of replyOutcome_'s kinds
+ * (foreign, vacancy, portal), else "interview" when they ask to talk, else "reply". replyOutcome_ itself is
+ * unchanged, so what the scraper and the thank-you do with an answer stays as it was.
+ */
+function answerMeaning_(text) {
+  var o = replyOutcome_(text);
+  if (o.kind) return o;
+  var t = String(text || "").replace(/\s+/g, " ");
+  var invite = /\binterview|\b(?:schedule|arrange|set up|book|have|organi[sz]e) (?:a |an )?(?:short |quick |brief |first )?(?:call|meeting|chat|conversation|video call|zoom|teams call)|available (?:for|to have) (?:a |an )?(?:short |quick )?(?:call|chat|meeting|conversation)|(?:zoom|teams|google meet) (?:call|meeting|link)|\bshortlisted\b/i;
+  // "Only shortlisted candidates will be contacted for an interview" is a receipt, not an invitation.
+  var later = /only shortlisted|if (?:you are |you're )?shortlisted|shortlisted (?:candidates|applicants) (?:will|would)|should you be shortlisted|will (?:be in touch|contact you) (?:if|should|when)/i;
+  if (invite.test(t) && !later.test(t)) return { kind: "interview", link: "" };
+  return { kind: "reply", link: "" };
 }
 
 /** An answer without the quoted letter under it: what the school wrote itself. */
@@ -413,7 +464,7 @@ function freshText_(body) {
 function replyOutcome_(body) {
   var t = String(body || "").replace(/\s+/g, " ");
   var foreign = /(?:not|n't|unable|cannot|can't)[^.]{0,60}(?:hire|employ|sponsor|recruit|accept)[^.]{0,40}(?:foreign|overseas|non-(?:local|resident)|expat)|(?:local|resident) (?:candidates|teachers|staff|applicants) only|only (?:hire|recruit|accept|consider) (?:local|resident)/i;
-  var vacancy = /\bno (?:current |available |suitable |open )?(?:vacanc|position|opening|post)|not (?:currently )?(?:hiring|recruiting)|(?:do(?:es)? not|don't|doesn't|have no) (?:currently )?have (?:any )?(?:vacanc|position|opening|post)|aucun poste|pas de postes?\b|n'avons pas de poste|fully staffed|already (?:been )?(?:recruited|appointed|filled|hired|found|selected)|(?:position|post|role|vacancy|vacancies) (?:has|have) (?:already )?been filled|not (?:been )?(?:shortlisted|selected|successful)|unsuccessful|(?:decided|chosen|chose) to (?:proceed|move forward|continue|go ahead) with (?:an)?other|regret to inform|(?:cannot|can't|unable to) offer you|keep your (?:cv|details|resume|application|profile) (?:on file|for future)/i;
+  var vacancy = /\bno (?:current |available |suitable |open )?(?:PE |P\.E\. |physical education |sports? |teach(?:er|ing) |coach(?:ing)? )*(?:vacanc|position|opening|post)|not (?:currently )?(?:hiring|recruiting)|(?:do(?:es)? not|don't|doesn't|have no) (?:currently )?have (?:any )?(?:PE |P\.E\. |physical education |sports? |teach(?:er|ing) |coach(?:ing)? )*(?:vacanc|position|opening|post)|aucun poste|pas de postes?\b|n'avons pas de poste|fully staffed|already (?:been )?(?:recruited|appointed|filled|hired|found|selected)|(?:position|post|role|vacancy|vacancies) (?:has|have) (?:already )?been filled|not (?:been )?(?:shortlisted|selected|successful)|unsuccessful|(?:decided|chosen|chose) to (?:proceed|move forward|continue|go ahead) with (?:an)?other|regret to inform|(?:cannot|can't|unable to) offer you|keep your (?:cv|details|resume|application|profile) (?:on file|for future)/i;
   var portal = /(?:do not|don't|cannot|can't|unable to) (?:accept|consider|review|process)[^.]{0,40}(?:email|e-mail)|not accept[^.]{0,30}(?:email|e-mail)|(?:please|kindly|we (?:encourage|invite|ask) you to)[^.]{0,40}(?:apply|complete|submit|fill)[^.]{0,80}(?:online|portal|form|website|link|careers)|(?:application|recruitment) (?:form|portal|system)|apply (?:online|through|via|on)/i;
   if (foreign.test(t)) return { kind: "foreign", link: "" };
   if (vacancy.test(t)) return { kind: "vacancy", link: "" };
@@ -494,14 +545,6 @@ function forwardRedirects_(me, cv, sheet, today, p) {
   return out;
 }
 
-/** The line in the daily summary for what an answer means; empty when it means nothing special. */
-function outcomeNote_(o) {
-  if (o.kind === "portal") return " — they take applications on their own form, not by email" + (o.link ? ": " + o.link : "") + ". Apply there yourself; the sender will not write to them again.";
-  if (o.kind === "vacancy") return " — no vacancy now. No follow-up, and the scraper leaves this school alone for 6 months.";
-  if (o.kind === "foreign") return " — will not hire foreign teachers. No follow-up, and the scraper leaves this school out.";
-  return "";
-}
-
 /** What each answering school said, for the scraper: [{email: the address written to, kind, link, date}], last 60 days. */
 function outcomes_() {
   var me = Session.getEffectiveUser().getEmail().toLowerCase();
@@ -541,6 +584,174 @@ function inProcess_(addresses, me) {
 }
 
 // --- pure helpers (tested in test/gmail-sender.test.ts) ---------------------
+
+/** The stored marks with the site's changes: `set` adds or replaces, `drop` removes (an undo). Only known kinds and shapes are kept. */
+function applyMarks_(stored, set, drop) {
+  var out = {};
+  MARK_KINDS.forEach(function (k) {
+    var c = {};
+    var old = (stored && stored[k]) || {};
+    Object.keys(old).forEach(function (x) { c[x] = old[x]; });
+    var add = (set && set[k]) || {};
+    Object.keys(add).forEach(function (x) { if (goodMark_(k, x, add[x])) c[x] = add[x]; });
+    var gone = drop && drop[k];
+    if (Array.isArray(gone)) gone.forEach(function (x) { delete c[String(x)]; });
+    out[k] = c;
+  });
+  return out;
+}
+
+/**
+ * One mark as the site stores it (a date for a role, {s, at} for an address, 1 for a tick): a short key and a
+ * small plain value. Loose on purpose: the page keeps what the server keeps, so a refused mark would be lost.
+ */
+function goodMark_(kind, key, v) {
+  if (typeof key !== "string" || !key || key.length > 300 || v === null || v === undefined || Array.isArray(v)) return false;
+  var t = typeof v;
+  return (t === "string" || t === "number" || t === "boolean" || t === "object") && JSON.stringify(v).length <= 200;
+}
+
+/** The addresses you marked not interested on the site (Email tab or Sender tab), lower case. */
+function notInterested_(marks) {
+  var out = {};
+  var em = (marks && marks["email-marks"]) || {};
+  Object.keys(em).forEach(function (a) { if (em[a] && em[a].s === "skipped") out[a.toLowerCase()] = true; });
+  return out;
+}
+
+/** Whether a letter may go: none to your own school (NEVER_WRITE), none to an address you marked not interested (`no`). */
+function wanted_(p, no) {
+  var stop = function (a) { a = String(a || "").toLowerCase(); return listed_(p.NEVER_WRITE, a) || !!no[a]; };
+  return function (l) { return !!l && !stop(l.to) && !(l.also || []).some(stop); };
+}
+
+/** A real letter in the log: status sent with no note, or one brought in from the sent log on your PC. */
+function realLetter_(r) { return r[4] === "sent" && (!r[5] || /^from the sent log/.test(r[5])); }
+
+/** Totals from the log rows and the Answers rows; `since` (yyyy-MM-dd) starts the last 7 days. */
+function tally_(rows, answers, since) {
+  var t = { letters: 0, lettersWeek: 0, answers: answers.length, answersWeek: 0, kinds: {} };
+  rows.forEach(function (r) {
+    if (!realLetter_(r)) return;
+    t.letters++;
+    if (r[0] >= since) t.lettersWeek++;
+  });
+  answers.forEach(function (a) {
+    t.kinds[a[4]] = (t.kinds[a[4]] || 0) + 1;
+    if (a[0] >= since) t.answersWeek++;
+  });
+  return t;
+}
+
+/** The totals in one line: "1,920 letters · 140 answers (12 want to talk, …) · last 7 days: 300 letters, 25 answers". */
+function totalsLine_(t) {
+  var n = function (x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
+  var WORDS = [["interview", "want to talk"], ["portal", "use a form"], ["vacancy", "no PE post"], ["foreign", "no foreign teachers"], ["reply", "other"]];
+  var pl = function (x, w) { return n(x) + " " + w + (x === 1 ? "" : "s"); };
+  var parts = WORDS.filter(function (w) { return t.kinds[w[0]]; }).map(function (w) { return n(t.kinds[w[0]]) + " " + w[1]; });
+  return pl(t.letters, "letter") + " · " + pl(t.answers, "answer") + (parts.length ? " (" + parts.join(", ") + ")" : "") +
+    " · last 7 days: " + pl(t.lettersWeek, "letter") + ", " + pl(t.answersWeek, "answer");
+}
+
+/**
+ * What passed between you and each school, by address and by school domain (one school, any of its inboxes):
+ * {key: [{d: date, t: text}]}, from the log rows and the Answers rows. historyFor_ reads it.
+ */
+function pastIndex_(rows, answers) {
+  var idx = {};
+  var add = function (a, e) {
+    var keys = searchTerms_([a]).concat([String(a).toLowerCase()]);
+    keys.filter(function (k, i) { return k && keys.indexOf(k) === i; }).forEach(function (k) { (idx[k] = idx[k] || []).push(e); });
+  };
+  var WHAT = { sent: "letter", followup: "follow-up", forward: "sent again", thanks: "thank-you" };
+  rows.forEach(function (r) {
+    if (!WHAT[r[4]] || (r[4] === "sent" && !realLetter_(r))) return;
+    add(r[1], { d: r[0], t: WHAT[r[4]] + " to " + r[1] });
+  });
+  answers.forEach(function (a) {
+    var e = { d: a[0], t: "answer from " + a[1] + ": " + (MEANS[a[4]] || a[4]) };
+    add(a[1], e);
+    if (a[2]) add(a[2], e);
+  });
+  return idx;
+}
+
+/** A school's file: the last 6 things that passed between you, oldest first, for any of its addresses. */
+function historyFor_(idx, addrs) {
+  var seen = {};
+  var out = [];
+  var keys = searchTerms_(addrs).concat(addrs.map(function (a) { return String(a).toLowerCase(); }));
+  keys.forEach(function (k) {
+    (idx[k] || []).forEach(function (e) {
+      if (seen[e.d + e.t]) return;
+      seen[e.d + e.t] = true;
+      out.push(e);
+    });
+  });
+  out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+  return out.slice(-6).map(function (e) { return e.d + " · " + e.t; });
+}
+
+/**
+ * The daily summary, plain and HTML: what needs you first (answers, invitations on top), the notes, what went out
+ * today by country, the totals so far, then any error. sent: [{school, country}]; answers: newReplies_'s objects.
+ */
+function summaryMail_(dry, note, sent, errors, answers, notes, totals) {
+  var esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  var head = note || (dry ? sent.length + " drafts made. Practice mode: nothing was sent (Gmail label " + DRAFT_LABEL + ")."
+    : sent.length + " letters sent (Gmail label " + APPLIED_LABEL + ").");
+  var ORDER = ["interview", "portal", "reply", "vacancy", "foreign"];
+  var rank = function (k) { var i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
+  var ans = answers.slice().sort(function (a, b) { return rank(a.kind) - rank(b.kind); });
+  var said = function (a) { return (a.school || a.from) + (a.school ? " (" + a.from + ")" : "") + ": " + (MEANS[a.kind] || "wrote back"); };
+  var by = {};
+  var countries = [];
+  sent.forEach(function (s) {
+    var c = s.country || "Other";
+    if (!by[c]) { by[c] = []; countries.push(c); }
+    by[c].push(s.school);
+  });
+  countries.sort(function (a, b) { return by[b].length - by[a].length || (a < b ? -1 : 1); });
+
+  var text = [head, ""];
+  var html = ['<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">', "<p><b>" + esc(head) + "</b></p>"];
+  if (ans.length) {
+    text.push("ANSWERS, read these first (Gmail label " + REPLIED_LABEL + "):");
+    html.push('<h3 style="margin:18px 0 6px">Answers, read these first</h3><ul style="margin:0;padding-left:20px">');
+    ans.forEach(function (a) {
+      text.push("- " + said(a) + (a.link ? " — form: " + a.link : ""));
+      html.push("<li>" + (a.kind === "interview" ? "<b>" + esc(said(a)) + "</b>" : esc(said(a))) +
+        (a.link ? ' · <a href="' + esc(a.link) + '">their form</a>' : "") +
+        (a.thread ? ' · <a href="https://mail.google.com/mail/u/0/#all/' + esc(a.thread) + '">open</a>' : "") + "</li>");
+    });
+    text.push("A school that said no gets no follow-up, and the scraper leaves it alone (6 months for no post, a year for a form or no foreigners).", "");
+    html.push('</ul><p style="color:#666;font-size:12.5px;margin:6px 0 0">A school that said no gets no follow-up, and the scraper leaves it alone (6 months for no post, a year for a form or no foreigners).</p>');
+  }
+  if (notes.length) {
+    text = text.concat(notes, [""]);
+    html.push('<h3 style="margin:18px 0 6px">Notes</h3>' + notes.map(function (n) { return "<p style=\"margin:4px 0\">" + esc(n) + "</p>"; }).join(""));
+  }
+  if (countries.length) {
+    text.push(dry ? "DRAFTED TODAY" : "SENT TODAY");
+    html.push('<h3 style="margin:18px 0 6px">' + (dry ? "Drafted today" : "Sent today") + "</h3>");
+    countries.forEach(function (c) {
+      text.push(c + " (" + by[c].length + "): " + by[c].join(", "));
+      html.push('<p style="margin:4px 0"><b>' + esc(c) + "</b> (" + by[c].length + "): " + esc(by[c].join(", ")) + "</p>");
+    });
+    text.push("");
+  }
+  if (totals) {
+    text.push("SO FAR: " + totals, "");
+    html.push('<h3 style="margin:18px 0 6px">So far</h3><p style="margin:4px 0">' + esc(totals) + "</p>");
+  }
+  if (errors.length) {
+    text = text.concat(["Errors (these addresses will not be tried again; send by hand if you want):"], errors);
+    html.push('<h3 style="margin:18px 0 6px;color:#cf222e">Errors</h3><p style="margin:4px 0">These addresses will not be tried again; send by hand if you want.</p><ul style="margin:0;padding-left:20px">' +
+      errors.map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + "</ul>");
+  }
+  html.push("</div>");
+  return { text: text.join("\n"), html: html.join("") };
+}
 
 /**
  * The letters due their one follow-up today: sent (not skipped) FOLLOW_UP_FROM_DAYS to FOLLOW_UP_TO_DAYS
@@ -740,9 +951,10 @@ function status_(bad) {
   var cap = dailyCap_(p, p.FIRST_SEND_DATE || today, today);
   var done = loggedEmails_(sheet, dry);
   var edits = readEdits_(p);
+  var ok = wanted_(p, notInterested_(readMarks_(p)));
   var everywhere = { countries: [], cities: [], onlyTargets: false };
-  var waiting = pickLetters_(readQueue_(p), done, everywhere, 1e6);
-  var toWrite = pickLetters_(pickable_(readQueue_(p, "toWrite")), done, everywhere, 1e6);
+  var waiting = pickLetters_(readQueue_(p).filter(ok), done, everywhere, 1e6);
+  var toWrite = pickLetters_(pickable_(readQueue_(p, "toWrite")).filter(ok), done, everywhere, 1e6);
   var places = {};
   var count = function (l, k) {
     var c = l.country || "Unknown";
@@ -755,23 +967,35 @@ function status_(bad) {
   waiting.forEach(function (l) { count(l, "n"); });
   toWrite.forEach(function (l) { count(l, "w"); });
   // What can go: the ready letters and the ones you wrote yourself.
-  var sendable = pickLetters_(readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits)), done, everywhere, 1e6);
+  var sendable = pickLetters_(readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits)).filter(ok), done, everywhere, 1e6);
   var settings = {};
   ["TARGET_COUNTRIES", "TARGET_CITIES", "ONLY_TARGETS", "DAILY_CAP", "PAUSE_UNTIL", "DRY_RUN", "TICK_TO_SEND"].forEach(function (k) { settings[k] = p[k] || ""; });
+  var results = null;
+  try { results = results_(sheet, Session.getScriptTimeZone(), today); } catch (err) { results = null; }
   return { ok: true, rejected: bad || [], settings: settings, dry: dry, cap: cap, today: countToday_(sheet, today, dry),
     waiting: waiting.length, toWrite: toWrite.length, next: pickLetters_(applyEdits_(sendable, edits, tickOnly_(p)), {}, targets_(p), cap).length,
-    ticked: applyEdits_(sendable, edits, true).length, places: places };
+    ticked: applyEdits_(sendable, edits, true).length, places: places, totals: results ? totalsLine_(results) : "" };
 }
 
-/** The letters in your places, in the order they would go: ready ones and ones waiting for your line, with your tick and edit. */
+/**
+ * The letters in your places, in the order they would go: ready ones and ones waiting for your line, with your tick
+ * and edit, the school's file (memo: what the scraper learned over time; history: what passed between you), and
+ * whether you marked it not interested (shown, so it can be undone; never sent).
+ */
 function lettersFor_() {
   var p = PropertiesService.getScriptProperties().getProperties();
   var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
   var edits = readEdits_(p);
-  var list = pickLetters_(readQueue_(p).concat(pickable_(readQueue_(p, "toWrite"))), loggedEmails_(logSheet_(), dry), targets_(p), 400);
+  var sheet = logSheet_();
+  var no = notInterested_(readMarks_(p));
+  var own = wanted_(p, {});
+  var list = pickLetters_(readQueue_(p).concat(pickable_(readQueue_(p, "toWrite"))).filter(own), loggedEmails_(sheet, dry), targets_(p), 400);
+  var past = pastIndex_(normalRows_(sheet, Session.getScriptTimeZone()), answerRows_());
   return { ok: true, letters: list.map(function (l) {
+    var addrs = [l.to].concat(l.also || []);
     return { to: l.to, school: l.school || "", country: l.country || "", city: l.city || "", subject: l.subject, bodyText: l.bodyText || "",
-      needsYou: !!l.needsYou, why: l.why || "", edit: edits[String(l.to).toLowerCase()] || null };
+      needsYou: !!l.needsYou, why: l.why || "", edit: edits[String(l.to).toLowerCase()] || null,
+      memo: l.memo || "", history: historyFor_(past, addrs), no: addrs.some(function (a) { return !!no[String(a).toLowerCase()]; }) };
   }) };
 }
 
@@ -840,31 +1064,103 @@ function writeEdits_(edits) {
   else props.setProperty("EDITS_FILE_ID", DriveApp.createFile(EDITS_NAME, JSON.stringify(edits), MimeType.PLAIN_TEXT).getId());
 }
 
+function readMarks_(p) {
+  if (!p.MARKS_FILE_ID) return {};
+  return JSON.parse(DriveApp.getFileById(p.MARKS_FILE_ID).getBlob().getDataAsString() || "{}");
+}
+
+function writeMarks_(marks) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty("MARKS_FILE_ID");
+  if (id) DriveApp.getFileById(id).setContent(JSON.stringify(marks));
+  else props.setProperty("MARKS_FILE_ID", DriveApp.createFile(MARKS_NAME, JSON.stringify(marks), MimeType.PLAIN_TEXT).getId());
+}
+
+/** The "Answers" tab of the log sheet, made on first use, after the log so the log stays the first tab (logSheet_ reads tab 1). */
+function answersSheet_() {
+  var ss = logSheet_().getParent();
+  var sh = ss.getSheetByName(ANSWERS_TAB);
+  if (sh) return sh;
+  sh = ss.insertSheet(ANSWERS_TAB, ss.getSheets().length);
+  sh.appendRow(["Date", "From", "Written to", "School", "Meaning", "Link", "Their words", "Message id", "Thread id"]);
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+/** The Answers tab's rows, dates as yyyy-MM-dd: [date, from, writtenTo, school, meaning, link, words, messageId, threadId]. */
+function answerRows_() {
+  var sh = answersSheet_();
+  if (sh.getLastRow() < 2) return [];
+  var tz = Session.getScriptTimeZone();
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().map(function (r) {
+    return [r[0] instanceof Date ? Utilities.formatDate(r[0], tz, "yyyy-MM-dd") : String(r[0] || "")].concat(r.slice(1).map(function (v) { return String(v || ""); }));
+  });
+}
+
+/**
+ * Every answer of the last `days` days to your applications, written once into the Answers tab (a message already
+ * there is passed over). Returns how many were added. Called every morning run; logAllAnswers() runs it over two years.
+ */
+function logAnswers_(me, days) {
+  var sh = answersSheet_();
+  var seen = {};
+  answerRows_().forEach(function (r) { seen[r[7]] = true; });
+  var tz = Session.getScriptTimeZone();
+  var schools = {};
+  logSheet_().getDataRange().getValues().slice(1).forEach(function (r) { if (r[2]) schools[String(r[1]).toLowerCase()] = String(r[2]); });
+  var rows = [];
+  for (var start = 0; start < 3000; start += 100) {
+    var threads = GmailApp.search("subject:(Leo Sevin) -from:me newer_than:" + days + "d", start, 100);
+    GmailApp.getMessagesForThreads(threads).forEach(function (msgs, i) {
+      var mine = msgs.filter(function (m) { return (addresses_(m.getFrom())[0] || "") === me; })[0];
+      var to = mine ? addresses_(mine.getTo())[0] || "" : "";
+      msgs.forEach(function (m) {
+        var from = addresses_(m.getFrom())[0] || "";
+        if (!from || from === me || seen[m.getId()] || replyKind_(from, m.getSubject()) !== "reply") return;
+        var words = freshText_(m.getPlainBody());
+        var o = answerMeaning_(words);
+        rows.push([Utilities.formatDate(m.getDate(), tz, "yyyy-MM-dd"), from, to, schools[to] || schools[from] || schoolInSubject_(m.getSubject()),
+          o.kind, o.link, words.replace(/\s+/g, " ").trim().slice(0, 300), m.getId(), threads[i].getId()]);
+        seen[m.getId()] = true;
+      });
+    });
+    if (threads.length < 100) break;
+  }
+  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
+  return rows.length;
+}
+
+/** Run once by hand from the editor: every answer of the last two years into the Answers tab. Safe to run again. */
+function logAllAnswers() {
+  console.log(logAnswers_(Session.getEffectiveUser().getEmail().toLowerCase(), 730) + " answers added to the Answers tab");
+}
+
+/** Totals since the start, for the summary and the Sender tab. */
+function results_(sheet, tz, today) {
+  var since = Utilities.formatDate(new Date(Date.parse(today + "T12:00:00Z") - 6 * 86400000), tz, "yyyy-MM-dd");
+  return tally_(normalRows_(sheet, tz), answerRows_(), since);
+}
+
 /** The ready letters, or with part "toWrite" the ones waiting for your line. */
 function readQueue_(p, part) {
   if (!p.QUEUE_FILE_ID) return [];
   return JSON.parse(DriveApp.getFileById(p.QUEUE_FILE_ID).getBlob().getDataAsString())[part || "letters"] || [];
 }
 
-function summary_(p, dry, note, lines, errors, finished) {
+/** The day's summary mail. sent: [{school, country}]; info: {answers: newReplies_'s list, notes: [text]}. */
+function summary_(p, dry, note, sent, errors, info) {
   var to = p.SUMMARY_TO || Session.getEffectiveUser().getEmail();
-  var head = note
-    ? note
-    : dry
-      ? lines.length + " drafts made. DRY_RUN is on: nothing was sent. Read them in Gmail under " + DRAFT_LABEL + "."
-      : lines.length + " letters sent, labelled " + APPLIED_LABEL + ".";
-  // A destination you picked is finished: said first, so the next one gets chosen.
-  var done = finished || [];
-  var body = done.concat(done.length ? [""] : [], [head, ""], lines.map(function (s) { return "- " + s; }));
-  if (errors.length) body = body.concat(["", "Errors (these addresses will not be tried again; send by hand if you want):"], errors);
-  var subject = "Applications " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "d MMM") + ": " + (note ? "nothing sent" : lines.length + (dry ? " drafts" : " sent")) +
-    (function () {
-      // Only the destinations that are finished go in the subject, never the other notes.
-      var names = done.filter(function (d) { return / every ready letter has gone/.test(d); }).map(function (d) { return d.split(":")[0]; });
-      var answers = done.filter(function (d) { return /^- /.test(d); }).length;
-      return (answers ? " — " + answers + " answer" + (answers > 1 ? "s" : "") : "") + (names.length ? " — " + names.join(", ") + " done" : "");
-    })();
-  MailApp.sendEmail(to, subject, body.join("\n"));
+  var tz = Session.getScriptTimeZone();
+  var answers = (info && info.answers) || [];
+  var notes = (info && info.notes) || [];
+  var totals = "";
+  try { totals = totalsLine_(results_(logSheet_(), tz, Utilities.formatDate(new Date(), tz, "yyyy-MM-dd"))); } catch (err) { totals = ""; }
+  var mail = summaryMail_(dry, note, sent, errors, answers, notes, totals);
+  // Only the destinations that are finished go in the subject, never the other notes.
+  var names = notes.filter(function (d) { return / every ready letter has gone/.test(d); }).map(function (d) { return d.split(":")[0]; });
+  var subject = "Applications " + Utilities.formatDate(new Date(), tz, "d MMM") + ": " + (note ? "nothing sent" : sent.length + (dry ? " drafts" : " sent")) +
+    (answers.length ? " — " + answers.length + " answer" + (answers.length > 1 ? "s" : "") : "") + (names.length ? " — " + names.join(", ") + " done" : "");
+  MailApp.sendEmail(to, subject, mail.text, { htmlBody: mail.html });
 }
 
 function json_(o) {

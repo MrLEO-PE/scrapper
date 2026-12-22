@@ -176,8 +176,9 @@ export function emailTabBody(recipients: Recipient[]): string {
 </p>
 <p class="nr-lead">
   <strong>Mark applied</strong> / <strong>not interested</strong> work like the buttons on Open roles: they
-  are saved in this browser straight away, and <strong>export marks</strong> turns them into the permanent
-  record — save the file, then run <code>npm run import-marks -- marks.json</code>. Rows already in the permanent
+  are saved in this browser straight away and, while the Sender tab is connected, in your Google Drive too. The
+  sender sends no letter to an address marked not interested, and each scrape reads your marks before it
+  picks the letters. <strong>export marks</strong> still downloads them as a file. Rows already in the permanent
   record show <em>recorded</em> beside the date. "Not marked yet" is the working list; switch the status
   filter to see what you applied to, and when.
 </p>
