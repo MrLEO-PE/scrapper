@@ -48,6 +48,15 @@ test("target countries go first in the order given; only them unless told otherw
   assert.deepEqual(pick(queue, {}, { countries: [], cities: ["bangkok"], onlyTargets: true }, 10).map((l: any) => l.to), ["th@x.org"]);
 });
 
+test("matches addresses and @domains in a never-write list", () => {
+  const list = " @own.edu.my , one@x.org";
+  assert.equal(gs.listed_(list, "HR@own.edu.my"), true);
+  assert.equal(gs.listed_(list, "one@x.org"), true);
+  assert.equal(gs.listed_(list, "two@x.org"), false);
+  assert.equal(gs.listed_(list, "a@notown.edu.my.cn"), false);
+  assert.equal(gs.listed_("", "a@b.c"), false);
+});
+
 test("reads the target lists from the script properties", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(gs.targets_({ TARGET_COUNTRIES: " Vietnam, Thailand ,", ONLY_TARGETS: "false" }))),
     { countries: ["vietnam", "thailand"], cities: [], onlyTargets: false });

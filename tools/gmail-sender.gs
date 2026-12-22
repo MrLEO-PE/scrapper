@@ -27,6 +27,8 @@
  *   DAILY_CAP         a fixed number a day instead of the ramp
  *   SUMMARY_TO        where the daily summary goes (default: this account)
  *   TICK_TO_SEND      true    only letters you ticked in the Sender tab go (false: every ready letter)
+ *   NEVER_WRITE       @school.edu, a@b.org   never a letter, follow-up, forward or thank-you to these (your own school)
+ *   NO_FOLLOW_UP      @school.edu, a@b.org   no follow-up to these
  *
  * YOUR EDITS. The Sender tab lists the ready letters; you tick the ones to
  * send and may rewrite any. Ticks and edits live in a private Drive file
@@ -156,7 +158,7 @@ function thankDeclines() {
     var m = msgs[msgs.length - 1];
     var from = addresses_(m.getFrom())[0] || "";
     // You answered by hand already, or it is a machine: nothing to do.
-    if (!from || from === me || replyKind_(from, m.getSubject()) !== "reply") return;
+    if (!from || from === me || listed_(p.NEVER_WRITE, from) || replyKind_(from, m.getSubject()) !== "reply") return;
     var age = (now - m.getDate().getTime()) / 60000;
     if (age < thanksDelay_(m.getId()) || age > 24 * 60) return;
     var kind = replyOutcome_(freshText_(m.getPlainBody())).kind;
@@ -165,6 +167,14 @@ function thankDeclines() {
     m.reply(text.join("\n"), { htmlBody: text.map(function (l) { return l ? "<p>" + l + "</p>" : ""; }).join("").replace("</p><p>Leo", "<br>Leo").replace("</p><p>Coordinator", "<br>Coordinator") });
     th.addLabel(label);
     logSheet_().appendRow([Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd"), from, "", "Re: " + m.getSubject(), "thanks", ""]);
+  });
+}
+
+/** True when `email` is in a comma list of addresses and @domains (a script property such as NEVER_WRITE). */
+function listed_(list, email) {
+  var e = String(email || "").trim().toLowerCase();
+  return !!e && String(list || "").toLowerCase().split(",").map(function (s) { return s.trim(); }).some(function (a) {
+    return a && (a === e || (a.charAt(0) === "@" && e.slice(-a.length) === a));
   });
 }
 
@@ -202,7 +212,9 @@ function sendDaily() {
   var room = dailyCap_(p, p.FIRST_SEND_DATE || today, today) - countToday_(sheet, today, dry);
   if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
   var edits = readEdits_(p);
-  var queue = readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits));
+  var queue = readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits)).filter(function (l) {
+    return l && !listed_(p.NEVER_WRITE, l.to) && !(l.also || []).some(function (a) { return listed_(p.NEVER_WRITE, a); });
+  });
   var t = targets_(p);
   // Every letter that may go, top school first within each destination; today's number is taken from the top.
   var candidates = pickLetters_(applyEdits_(queue, edits, tickOnly_(p)), done, t, 1e6);
@@ -216,7 +228,7 @@ function sendDaily() {
   // Follow-ups first, inside the same daily number: one each, 10 to 14 days on, when nobody answered.
   if (!dry) {
     followUpsDue_(normalRows_(sheet, tz), today, bounced).slice(0, budget).forEach(function (f) {
-      if (answered_(f.email, me)) return;
+      if (listed_(p.NEVER_WRITE, f.email) || listed_(p.NO_FOLLOW_UP, f.email) || answered_(f.email, me)) return;
       sheet.appendRow([today, f.email, f.school, "Re: " + f.subject, "followup", ""]);
       var row = sheet.getLastRow();
       try {
@@ -230,7 +242,7 @@ function sendDaily() {
   }
 
   // A school that asked for the application at another of its addresses gets it there, every hour, outside the daily number.
-  if (!dry) forwardRedirects_(me, cv, sheet, today);
+  if (!dry) forwardRedirects_(me, cv, sheet, today, p);
 
   var label = GmailApp.getUserLabelByName(dry ? DRAFT_LABEL : APPLIED_LABEL) || GmailApp.createLabel(dry ? DRAFT_LABEL : APPLIED_LABEL);
   var left = {};
@@ -454,7 +466,7 @@ function redirectAddress_(text, known) {
  * goes there again, with today's CV, once (not if that address had anything from you in RESEND_DAYS).
  * Each is logged with status "forward". Returns one summary line per forward.
  */
-function forwardRedirects_(me, cv, sheet, today) {
+function forwardRedirects_(me, cv, sheet, today, p) {
   var out = [];
   GmailApp.search("subject:(Leo Sevin) -from:me newer_than:2d", 0, 100).forEach(function (th) {
     var msgs = th.getMessages();
@@ -466,7 +478,7 @@ function forwardRedirects_(me, cv, sheet, today) {
     if (kind === "vacancy" || kind === "foreign") return;
     var known = addresses_(letter.getTo() + "," + letter.getCc() + "," + answer.getFrom() + "," + answer.getTo() + "," + answer.getCc()).filter(function (a) { return a !== me; });
     var to = redirectAddress_(fresh, known);
-    if (!to || GmailApp.search("in:sent to:" + to + " newer_than:" + RESEND_DAYS + "d", 0, 1).length) return;
+    if (!to || listed_(p.NEVER_WRITE, to) || GmailApp.search("in:sent to:" + to + " newer_than:" + RESEND_DAYS + "d", 0, 1).length) return;
     var from = addresses_(answer.getFrom())[0];
     var intro = "As advised by " + from + ", I am sending my application to this address. My letter is below and my CV is attached.";
     sheet.appendRow([today, to, "", letter.getSubject(), "forward", "asked by " + from]);
