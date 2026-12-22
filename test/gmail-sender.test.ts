@@ -323,3 +323,9 @@ test("a no that names the post still counts as a decline (Marlborough, 2026-12-2
   assert.equal(k("There is no PE teaching post this year."), "vacancy");
   assert.equal(k("Please apply through our recruitment portal."), "portal");
 });
+
+test("marks that cannot be read count as none, so the morning run still sends", () => {
+  gs.console = { log() {} };
+  assert.equal(JSON.stringify(gs.marksOrNone_({ MARKS_FILE_ID: "a file that is gone" })), "{}");
+  assert.equal(JSON.stringify(gs.marksOrNone_({})), "{}");
+});

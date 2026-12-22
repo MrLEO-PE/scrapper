@@ -239,7 +239,7 @@ function sendDaily() {
   var room = dailyCap_(p, p.FIRST_SEND_DATE || today, today) - countToday_(sheet, today, dry);
   if (!dry) room = Math.min(room, MailApp.getRemainingDailyQuota() - 2); // two kept for the summary
   var edits = readEdits_(p);
-  var no = notInterested_(readMarks_(p));
+  var no = notInterested_(marksOrNone_(p));
   var queue = readQueue_(p).concat(ownLetters_(readQueue_(p, "toWrite"), edits)).filter(wanted_(p, no));
   var t = targets_(p);
   // Every letter that may go, top school first within each destination; today's number is taken from the top.
@@ -951,7 +951,7 @@ function status_(bad) {
   var cap = dailyCap_(p, p.FIRST_SEND_DATE || today, today);
   var done = loggedEmails_(sheet, dry);
   var edits = readEdits_(p);
-  var ok = wanted_(p, notInterested_(readMarks_(p)));
+  var ok = wanted_(p, notInterested_(marksOrNone_(p)));
   var everywhere = { countries: [], cities: [], onlyTargets: false };
   var waiting = pickLetters_(readQueue_(p).filter(ok), done, everywhere, 1e6);
   var toWrite = pickLetters_(pickable_(readQueue_(p, "toWrite")).filter(ok), done, everywhere, 1e6);
@@ -987,7 +987,7 @@ function lettersFor_() {
   var dry = String(p.DRY_RUN || "true").toLowerCase() !== "false";
   var edits = readEdits_(p);
   var sheet = logSheet_();
-  var no = notInterested_(readMarks_(p));
+  var no = notInterested_(marksOrNone_(p));
   var own = wanted_(p, {});
   var list = pickLetters_(readQueue_(p).concat(pickable_(readQueue_(p, "toWrite"))).filter(own), loggedEmails_(sheet, dry), targets_(p), 400);
   var past = pastIndex_(normalRows_(sheet, Session.getScriptTimeZone()), answerRows_());
@@ -1067,6 +1067,11 @@ function writeEdits_(edits) {
 function readMarks_(p) {
   if (!p.MARKS_FILE_ID) return {};
   return JSON.parse(DriveApp.getFileById(p.MARKS_FILE_ID).getBlob().getDataAsString() || "{}");
+}
+
+// For readers only: a marks file that cannot be read counts as no marks, as before marks existed. Never use it before a write.
+function marksOrNone_(p) {
+  try { return readMarks_(p); } catch (err) { console.log("marks unreadable: " + err); return {}; }
 }
 
 function writeMarks_(marks) {
