@@ -1113,7 +1113,7 @@ function logAnswers_(me, days) {
   var tz = Session.getScriptTimeZone();
   var schools = {};
   logSheet_().getDataRange().getValues().slice(1).forEach(function (r) { if (r[2]) schools[String(r[1]).toLowerCase()] = String(r[2]); });
-  var rows = [];
+  var rows = [], added = 0;
   for (var start = 0; start < 3000; start += 100) {
     var threads = GmailApp.search("subject:(Leo Sevin) -from:me newer_than:" + days + "d", start, 100);
     GmailApp.getMessagesForThreads(threads).forEach(function (msgs, i) {
@@ -1129,10 +1129,11 @@ function logAnswers_(me, days) {
         seen[m.getId()] = true;
       });
     });
+    // Saved page by page: a run stopped at the 6-minute limit keeps what it read, and the next one goes on from there.
+    if (rows.length) { sh.getRange(sh.getLastRow() + 1, 1, rows.length, 9).setValues(rows); added += rows.length; rows = []; }
     if (threads.length < 100) break;
   }
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
-  return rows.length;
+  return added;
 }
 
 /** Run once by hand from the editor: every answer of the last two years into the Answers tab. Safe to run again. */
