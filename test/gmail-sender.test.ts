@@ -326,6 +326,41 @@ test("the summary puts invitations first and groups the day's letters by country
   assert.ok(!gs.summaryMail_(false, null, [{ school: "<script>", country: "X" }], [], [], [], "").html.includes("<script>"));
 });
 
+test("an invitation that asks you something waits for your answer; one that only informs does not", () => {
+  const a = (t: string) => gs.asksYou_(t);
+  assert.equal(a("Please let me know your availability for a quick online interview."), true);
+  assert.equal(a("We would like to invite you to an interview."), true);
+  assert.equal(a("Could you please confirm whether the proposed time works for you?"), true);
+  assert.equal(a("We are unable to schedule an interview during those times. Could you share some alternative dates"), true);
+  assert.equal(a("We are arranging the interview schedule and will get back to you once a time is confirmed."), false);
+  assert.equal(a("Thank you for taking part in the interview rounds. We will update you by next week. Should you have any questions, please let us know."), false);
+  assert.equal(a("Please let us know if you have any questions."), false);
+  // The same ask still reads as an invitation, not as "we cannot arrange one".
+  assert.equal(gs.answerMeaning_("We are unable to schedule an interview during those times. Could you share some alternative dates?").kind, "interview");
+});
+
+test("per thread only its last invitation of the last 14 days waits, never one from a NEVER_WRITE address", () => {
+  const row = (date: string, from: string, kind: string, msg: string, thread: string) => [date, from, "", "S", kind, "", "", msg, thread];
+  const rows = [
+    row("2026-12-01", "a@x.org", "interview", "m1", "t1"),
+    row("2026-12-15", "b@y.org", "interview", "m2", "t2"),
+    row("2026-12-18", "b@y.org", "interview", "m3", "t2"),
+    row("2026-12-20", "c@z.org", "vacancy", "m4", "t3"),
+    row("2026-12-21", "hr@work.example", "interview", "m5", "t4"),
+    row("2026-12-22", "d@w.org", "interview", "m6", "t5"),
+  ];
+  const got = gs.waitingRows_(rows, "2026-12-23", { NEVER_WRITE: "@work.example" }).map((r: string[]) => r[7]);
+  assert.deepEqual(JSON.parse(JSON.stringify(got)), ["m3", "m6"]);
+});
+
+test("the summary lists the invitations still waiting for your answer", () => {
+  const w = [{ school: "K School", from: "hr@k.org", date: "2026-12-15", days: 8, thread: "t9", link: "https://mail.google.com/mail/u/0/#all/t9" }];
+  const m = gs.summaryMail_(false, null, [], [], [], [], "", w);
+  assert.ok(m.text.includes("WAITING FOR YOUR ANSWER:") && m.text.includes("K School (hr@k.org): asked to talk 8 days ago, no answer from you yet"));
+  assert.ok(m.html.includes("<b>K School (hr@k.org): asked to talk 8 days ago, no answer from you yet</b>") && m.html.includes("#all/t9"));
+  assert.ok(!gs.summaryMail_(false, null, [], [], [], [], "").text.includes("WAITING"));
+});
+
 test("a no that names the post still counts as a decline (Marlborough, 2026-12-22)", () => {
   const k = (t: string) => gs.replyOutcome_(t).kind;
   assert.equal(k("Unfortunately, we do not have any PE Teacher position available at the moment. Should you find a position of interest, an application can be submitted through the MyNewTerm recruitment system."), "vacancy");

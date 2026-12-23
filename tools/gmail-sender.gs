@@ -42,6 +42,11 @@
  * ("jobs-sender-marks.json") as well as in the browser: no browser holds the
  * only copy, and an address marked not interested gets no letter.
  *
+ * WAITING FOR YOU (Leo, 2026-12-23). A school that asked to talk (your
+ * availability, a time, a confirmation) and got nothing from you is listed in
+ * the daily summary, and the desktop cat (tools/action-cat.ps1) shows it, until
+ * you write to that school or for WAIT_DAYS days.
+ *
  * NOT TWICE IN TWO MONTHS. A school is skipped when the log sheet or your Gmail
  * Sent folder holds a letter to any of its addresses from the last RESEND_DAYS
  * (60); after that it may get a new one. A letter is logged before the send, so
@@ -72,6 +77,8 @@ var LAST_HOUR = 11;
 // One polite follow-up, 10 to 14 days after the letter, when nobody answered (Leo, 2026-12-07). Never a second.
 var FOLLOW_UP_FROM_DAYS = 10;
 var FOLLOW_UP_TO_DAYS = 14;
+// An invitation to talk that you have not answered is chased, in the summary and by the desktop cat, this many days (Leo, 2026-12-23).
+var WAIT_DAYS = 14;
 var CALENDAR_URL = "https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ11Q0hKM7vBpK0yiiDR-LuG1bPSrLuwYa0ArmGAq8NLKKyOyT_Zzx2xGRr4KRUNXlhDS6f_kgG0";
 var SIGNATURE = ["Kind regards,", "Leo SEVIN", "Coordinator and Physical Education Teacher"];
 var LOG_NAME = "Jobs sender log";
@@ -156,7 +163,16 @@ function doPost(e) {
   }
 
   // What the answering schools said (portal, no vacancy, no foreigners): the workflow reads it after the queue post.
-  if (body.action === "outcomes") return json_({ ok: true, outcomes: outcomes_() });
+  // The desktop cat also asks for the invitations waiting for you ("waiting": true). The scrape never does, so they
+  // never reach the public repo. New answers are logged first, so one that came in this afternoon shows today.
+  if (body.action === "outcomes") {
+    var res = { ok: true, outcomes: outcomes_() };
+    if (body.waiting) {
+      var me = Session.getEffectiveUser().getEmail().toLowerCase();
+      try { logAnswers_(me, 2); res.waiting = waitingInvites_(me, props.getProperties()); } catch (err) { console.log("waiting: " + err); res.waiting = []; }
+    }
+    return json_(res);
+  }
 
   // Only the workflow's post replaces the queue; anything else must not wipe it.
   if (!Array.isArray(body.letters)) return json_({ ok: false, error: "unknown action" });
@@ -316,6 +332,13 @@ function sendDaily() {
   // The day's summary, once, with the last run: answers first, then the whole morning's sends.
   var day = normalRows_(sheet, tz).filter(function (r) { return r[0] === today; });
   var answers = newReplies_(me);
+  // Invitations still waiting for you; one that came in today is already at the top of the answers.
+  var waiting = [];
+  try {
+    var shown = {};
+    answers.forEach(function (a) { shown[a.thread] = true; });
+    waiting = waitingInvites_(me, p).filter(function (w) { return !shown[w.thread]; });
+  } catch (err) { console.log("waiting invitations not read: " + err); }
   var notes = finished_(p, t, left, readQueue_(p, "toWrite"), done);
   var nf = day.filter(function (r) { return r[4] === "followup" && !r[5]; }).length;
   day.filter(function (r) { return r[4] === "forward"; }).forEach(function (r) { notes.push("Sent again to " + r[1] + " (" + r[3] + "), " + r[5] + "."); });
@@ -327,7 +350,7 @@ function sendDaily() {
   queue.forEach(function (l) { countryOf[String(l.to).toLowerCase()] = l.country || ""; });
   var sentToday = day.filter(function (r) { return r[4] === (dry ? "draft" : "sent") && !r[5]; }).map(function (r) { return { school: r[2] || r[1], country: countryOf[r[1]] || "" }; });
   var errorsToday = day.filter(function (r) { return r[4] === "error"; }).map(function (r) { return r[1] + ": " + r[5]; });
-  return summary_(p, dry, null, sentToday, errorsToday, { answers: answers, notes: notes });
+  return summary_(p, dry, null, sentToday, errorsToday, { answers: answers, notes: notes, waiting: waiting });
 }
 
 /** One line per destination you picked that has no ready letter left, saying what happens next. */
@@ -444,9 +467,56 @@ function answerMeaning_(text) {
   var invite = /\binterview(?!ed\b)|\b(?:schedule|arrange|set up|book|have|organi[sz]e) (?:a |an )?(?:short |quick |brief |first )?(?:call|meeting|chat|conversation|video call|zoom|teams call)|available (?:for|to have) (?:a |an )?(?:short |quick )?(?:call|chat|meeting|conversation)|(?:zoom|teams|google meet) (?:call|meeting|link)|\bshortlisted\b/i;
   // "Only shortlisted candidates will be contacted for an interview" is a receipt, not an invitation; so are a
   // cancelled slot and "we cannot arrange an interview" (seen in the Answers tab, 2026-12-22).
-  var later = /only shortlisted|if (?:you are |you're )?shortlisted|(?:shortlisted|successful|selected) (?:candidates|applicants) (?:will|would)|should you be shortlisted|selected for (?:an )?interview will|(?:will|be) (?:back )?(?:in touch|contact you) (?:if|should|when)|be back in touch if|\bcancel+ed this (?:appointment|event)|not sure we can arrange|unable to (?:arrange|schedule|offer) (?:an |you an )?interview/i;
+  var later = /only shortlisted|if (?:you are |you're )?shortlisted|(?:shortlisted|successful|selected) (?:candidates|applicants) (?:will|would)|should you be shortlisted|selected for (?:an )?interview will|(?:will|be) (?:back )?(?:in touch|contact you) (?:if|should|when)|be back in touch if|\bcancel+ed this (?:appointment|event)|not sure we can arrange|unable to offer (?:you )?(?:an )?interview/i;
   if (invite.test(t) && !later.test(t)) return { kind: "interview", link: "" };
   return { kind: "reply", link: "" };
+}
+
+/** An invitation that waits for you: it asks your availability, a time, a confirmation, or a question. */
+function asksYou_(text) {
+  // "Let us know if you have any questions" asks nothing of you.
+  var t = String(text || "").replace(/\s+/g, " ")
+    .replace(/(?:please )?(?:let (?:me|us) know|do not hesitate to contact us|feel free to contact us) if you have any (?:further |other )?questions\??|(?:if|should) you have any (?:further |other )?questions[^.?!]*[.?!]?/gi, "");
+  return /availab|invit(?:e|ing) you|(?:schedule|arrange|book|set up|fix|select|choose|pick|confirm|propose|suggest|share|send) (?:a |an |the |some |your |other |alternative |new |another )*(?:time|slot|date|day|call|meeting|interview)|(?:please|kindly|could you|can you|would you) (?:\w+ ){0,2}(?:confirm|reply|respond|advise)|(?:works|suits|convenient) for you|what time|which (?:time|day|date|slot)|calendly|\?/i.test(t);
+}
+
+/** Per thread, its last "interview" answer of the last WAIT_DAYS days, oldest first; never one from a NEVER_WRITE address. rows: the Answers tab. */
+function waitingRows_(rows, today, p) {
+  var latest = {};
+  rows.forEach(function (r) {
+    var days = Math.round((Date.parse(today) - Date.parse(r[0])) / 86400000);
+    if (r[4] !== "interview" || !r[8] || !(days >= 0 && days <= WAIT_DAYS) || listed_(p.NEVER_WRITE, r[1])) return;
+    if (!latest[r[8]] || latest[r[8]][0] <= r[0]) latest[r[8]] = r;
+  });
+  return Object.keys(latest).map(function (k) { return latest[k]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+}
+
+/**
+ * Invitations to talk you have not answered, for the summary and the desktop cat: [{school, from, date, days, thread, link}].
+ * The invitation is still their last word in the thread, it asks you something, and you wrote nothing to that
+ * school since, in that thread or in a new one.
+ */
+function waitingInvites_(me, p) {
+  var tz = Session.getScriptTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+  var out = [];
+  waitingRows_(answerRows_(), today, p).forEach(function (r) {
+    var th = null;
+    try { th = GmailApp.getThreadById(r[8]); } catch (err) { th = null; }
+    if (!th) return;
+    var msgs = th.getMessages();
+    var theirs = msgs.filter(function (m) { return (addresses_(m.getFrom())[0] || "") !== me; }).pop();
+    if (!theirs || theirs.getId() !== r[7] || !asksYou_(freshText_(theirs.getPlainBody()))) return;
+    var since = theirs.getDate();
+    var mine = function (m) { return (addresses_(m.getFrom())[0] || "") === me && m.getDate() > since; };
+    if (msgs.some(mine)) return;
+    var after = Utilities.formatDate(new Date(since.getTime() - 86400000), "UTC", "yyyy/MM/dd");
+    var wrote = GmailApp.search("in:sent after:" + after + " to:(" + searchTerms_([r[1]]).join(" OR ") + ")", 0, 10);
+    if (wrote.some(function (t) { return t.getMessages().some(mine); })) return;
+    out.push({ school: r[3] || r[1], from: r[1], date: r[0], days: Math.round((Date.parse(today) - Date.parse(r[0])) / 86400000),
+      thread: r[8], link: "https://mail.google.com/mail/u/0/#all/" + r[8] });
+  });
+  return out;
 }
 
 /** An answer without the quoted letter under it: what the school wrote itself. */
@@ -697,7 +767,7 @@ function historyFor_(idx, addrs) {
  * The daily summary, plain and HTML: what needs you first (answers, invitations on top), the notes, what went out
  * today by country, the totals so far, then any error. sent: [{school, country}]; answers: newReplies_'s objects.
  */
-function summaryMail_(dry, note, sent, errors, answers, notes, totals) {
+function summaryMail_(dry, note, sent, errors, answers, notes, totals, waiting) {
   var esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var head = note || (dry ? sent.length + " drafts made. Practice mode: nothing was sent (Gmail label " + DRAFT_LABEL + ")."
     : sent.length + " letters sent (Gmail label " + APPLIED_LABEL + ").");
@@ -727,6 +797,19 @@ function summaryMail_(dry, note, sent, errors, answers, notes, totals) {
     });
     text.push("A school that said no gets no follow-up, and the scraper leaves it alone (6 months for no post, a year for a form or no foreigners).", "");
     html.push('</ul><p style="color:#666;font-size:12.5px;margin:6px 0 0">A school that said no gets no follow-up, and the scraper leaves it alone (6 months for no post, a year for a form or no foreigners).</p>');
+  }
+  var wait = waiting || [];
+  if (wait.length) {
+    var ago = function (d) { return d === 0 ? "today" : d === 1 ? "yesterday" : d + " days ago"; };
+    var asked = function (w) { return (w.school || w.from) + (w.school && w.school !== w.from ? " (" + w.from + ")" : "") + ": asked to talk " + ago(w.days) + ", no answer from you yet"; };
+    text.push("WAITING FOR YOUR ANSWER:");
+    html.push('<h3 style="margin:18px 0 6px">Waiting for your answer</h3><ul style="margin:0;padding-left:20px">');
+    wait.forEach(function (w) {
+      text.push("- " + asked(w) + " — " + w.link);
+      html.push("<li><b>" + esc(asked(w)) + '</b> · <a href="' + esc(w.link) + '">open</a></li>');
+    });
+    text.push("A school leaves this list once you write to it, or after " + WAIT_DAYS + " days.", "");
+    html.push('</ul><p style="color:#666;font-size:12.5px;margin:6px 0 0">A school leaves this list once you write to it, or after ' + WAIT_DAYS + " days.</p>");
   }
   if (notes.length) {
     text = text.concat(notes, [""]);
@@ -1108,6 +1191,13 @@ function answerRows_() {
  * there is passed over). Returns how many were added. Called every morning run; logAllAnswers() runs it over two years.
  */
 function logAnswers_(me, days) {
+  // One at a time: the morning run and the cat's call could otherwise log the same answer twice.
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return 0;
+  try { return logAnswersNow_(me, days); } finally { lock.releaseLock(); }
+}
+
+function logAnswersNow_(me, days) {
   var sh = answersSheet_();
   var seen = {};
   answerRows_().forEach(function (r) { seen[r[7]] = true; });
@@ -1167,13 +1257,15 @@ function summary_(p, dry, note, sent, errors, info) {
   var tz = Session.getScriptTimeZone();
   var answers = (info && info.answers) || [];
   var notes = (info && info.notes) || [];
+  var waiting = (info && info.waiting) || [];
   var totals = "";
   try { totals = totalsLine_(results_(logSheet_(), tz, Utilities.formatDate(new Date(), tz, "yyyy-MM-dd"))); } catch (err) { totals = ""; }
-  var mail = summaryMail_(dry, note, sent, errors, answers, notes, totals);
+  var mail = summaryMail_(dry, note, sent, errors, answers, notes, totals, waiting);
   // Only the destinations that are finished go in the subject, never the other notes.
   var names = notes.filter(function (d) { return / every ready letter has gone/.test(d); }).map(function (d) { return d.split(":")[0]; });
   var subject = "Applications " + Utilities.formatDate(new Date(), tz, "d MMM") + ": " + (note ? "nothing sent" : sent.length + (dry ? " drafts" : " sent")) +
-    (answers.length ? " — " + answers.length + " answer" + (answers.length > 1 ? "s" : "") : "") + (names.length ? " — " + names.join(", ") + " done" : "");
+    (answers.length ? " — " + answers.length + " answer" + (answers.length > 1 ? "s" : "") : "") +
+    (waiting.length ? " — " + waiting.length + " waiting for your answer" : "") + (names.length ? " — " + names.join(", ") + " done" : "");
   MailApp.sendEmail(to, subject, mail.text, { htmlBody: mail.html });
 }
 
