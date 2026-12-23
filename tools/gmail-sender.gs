@@ -467,7 +467,7 @@ function answerMeaning_(text) {
   var invite = /\binterview(?!ed\b)|\b(?:schedule|arrange|set up|book|have|organi[sz]e) (?:a |an )?(?:short |quick |brief |first )?(?:call|meeting|chat|conversation|video call|zoom|teams call)|available (?:for|to have) (?:a |an )?(?:short |quick )?(?:call|chat|meeting|conversation)|(?:zoom|teams|google meet) (?:call|meeting|link)|\bshortlisted\b/i;
   // "Only shortlisted candidates will be contacted for an interview" is a receipt, not an invitation; so are a
   // cancelled slot and "we cannot arrange an interview" (seen in the Answers tab, 2026-12-22).
-  var later = /only shortlisted|if (?:you are |you're )?shortlisted|(?:shortlisted|successful|selected) (?:candidates|applicants) (?:will|would)|should you be shortlisted|selected for (?:an )?interview will|(?:will|be) (?:back )?(?:in touch|contact you) (?:if|should|when)|be back in touch if|\bcancel+ed this (?:appointment|event)|not sure we can arrange|unable to offer (?:you )?(?:an )?interview/i;
+  var later = /only shortlisted|if (?:you are |you're )?shortlisted|(?:shortlisted|successful|selected) (?:candidates|applicants) (?:will|would)|should you be shortlisted|selected for (?:an )?interview will|(?:will|be) (?:back )?(?:in touch|contact you) (?:if|should|when)|be back in touch if|\bcancel+ed this (?:appointment|event)|not sure we can arrange|unable to offer (?:you )?(?:an )?interview|due to the (?:high |large |great )?(?:volume|number) of (?:applications|applicants|emails)/i;
   if (invite.test(t) && !later.test(t)) return { kind: "interview", link: "" };
   return { kind: "reply", link: "" };
 }
@@ -506,7 +506,10 @@ function waitingInvites_(me, p) {
     if (!th) return;
     var msgs = th.getMessages();
     var theirs = msgs.filter(function (m) { return (addresses_(m.getFrom())[0] || "") !== me; }).pop();
-    if (!theirs || theirs.getId() !== r[7] || !asksYou_(freshText_(theirs.getPlainBody()))) return;
+    if (!theirs || theirs.getId() !== r[7]) return;
+    // Read again with today's rules: a label stored before they changed may be wrong.
+    var words = freshText_(theirs.getPlainBody());
+    if (answerMeaning_(words).kind !== "interview" || !asksYou_(words)) return;
     var since = theirs.getDate();
     var mine = function (m) { return (addresses_(m.getFrom())[0] || "") === me && m.getDate() > since; };
     if (msgs.some(mine)) return;
@@ -1234,9 +1237,14 @@ function logAllAnswers() {
 
 /** Run by hand after the meanings change: the Answers tab is made again from Gmail, each answer read afresh. */
 function rebuildAnswers() {
-  var sh = logSheet_().getParent().getSheetByName(ANSWERS_TAB);
-  if (sh) sh.getParent().deleteSheet(sh);
-  logAllAnswers();
+  // The lock first: the tab is never deleted unless this run is the one that fills it again.
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) return console.log("Another run is logging answers: try again in a minute.");
+  try {
+    var sh = logSheet_().getParent().getSheetByName(ANSWERS_TAB);
+    if (sh) sh.getParent().deleteSheet(sh);
+    console.log(logAnswersNow_(Session.getEffectiveUser().getEmail().toLowerCase(), 730) + " answers in the new Answers tab");
+  } finally { lock.releaseLock(); }
 }
 
 /** Totals since the start, for the summary and the Sender tab. */

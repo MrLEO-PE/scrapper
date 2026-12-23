@@ -268,6 +268,7 @@ test("an answer that asks to talk is an invitation; a receipt that mentions inte
   assert.equal(k("You need to decide by Monday, as we have other candidates that we have interviewed."), "reply");
   assert.equal(k("HR has canceled this appointment. Interview with the candidate, Friday 9am."), "reply");
   assert.equal(k("I'm not sure we can arrange an interview before the end of the month."), "reply");
+  assert.equal(k("We are grateful for your email, but due to the volume of applications we receive we cannot reply to each. Only those invited to interview will hear from us."), "reply");
   // Still invitations: a slot asked for, an interview being arranged.
   assert.equal(k("Please let me know your availability for a quick online interview."), "interview");
   assert.equal(k("We are arranging the interview schedule and will get back to you once a time is confirmed."), "interview");
