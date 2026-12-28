@@ -405,8 +405,9 @@ function bouncedAddresses_() {
   GmailApp.search("from:(mailer-daemon OR postmaster) newer_than:" + RESEND_DAYS + "d", 0, 300).forEach(function (th) {
     th.getMessages().forEach(function (m) {
       if (replyKind_(addresses_(m.getFrom())[0] || "", m.getSubject()) !== "bounce") return;
-      // Only notices about an application: the returned letter quotes its subject.
-      if (!/Leo Sevin/i.test(m.getPlainBody())) return;
+      // Only notices about an application. Gmail's own notice does not quote the letter, but it sits in the letter's thread.
+      // A "delayed" notice is not a dead address: Gmail is still trying.
+      if (/delay/i.test(m.getSubject()) || !/Leo Sevin/i.test(th.getFirstMessageSubject() + m.getPlainBody())) return;
       failedRecipients_(m.getHeader("X-Failed-Recipients"), m.getPlainBody()).forEach(function (a) { if (a !== me) out[a] = true; });
     });
   });
